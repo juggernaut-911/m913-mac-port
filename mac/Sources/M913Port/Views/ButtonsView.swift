@@ -32,7 +32,7 @@ struct ButtonsView: View {
             }
             HStack(alignment: .top, spacing: 18) {
                 VStack(spacing: 14) {
-                    MouseView(selection: $selection, showSide: false)
+                    MouseView(selection: $selection, vertical: true)
                         .padding(.vertical, 10)
                     Text("Live: buttons light up as you press them")
                         .font(.caption).foregroundStyle(.secondary)

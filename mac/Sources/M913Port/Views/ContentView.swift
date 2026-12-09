@@ -50,7 +50,6 @@ struct ContentView: View {
             }
             .animation(Theme.spring, value: pane)
         }
-        .overlay(alignment: .bottomTrailing) { StatusPill().padding(16) }
         .background(GlassBackdrop(tint: state.accent))
         .preferredColorScheme(.dark)
         .tint(state.accent)
@@ -94,6 +93,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
             }
             Spacer()
+            StatusPill()
         }
         .padding(12)
         .frame(width: 210)
@@ -116,7 +116,8 @@ struct StatusPill: View {
             if state.busy { ProgressView().controlSize(.small) }
             Text(state.lastError ?? state.status)
                 .foregroundStyle(state.lastError == nil ? Color.secondary : Color.red)
-                .lineLimit(1)
+                .lineLimit(2)
+            Spacer(minLength: 0)
             if let b = state.battery {
                 Divider().frame(height: 12)
                 Label("\(b)%", systemImage: b > 50 ? "battery.75" : "battery.25")

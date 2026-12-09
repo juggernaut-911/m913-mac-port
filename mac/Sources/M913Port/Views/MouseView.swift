@@ -25,13 +25,15 @@ struct MouseView: View {
     @EnvironmentObject var state: AppState
     @Binding var selection: PhysicalButton?
     var showSide = true
+    var vertical = false
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { tl in
             let led = ledColor(state.onboard.lighting, at: tl.date.timeIntervalSinceReferenceDate)
-            HStack(alignment: .center, spacing: 28) {
+            let layout = vertical ? AnyLayout(VStackLayout(spacing: 22)) : AnyLayout(HStackLayout(spacing: 28))
+            layout {
                 TopView(led: led, selection: $selection)
-                    .frame(width: 190, height: 300)
+                    .frame(width: vertical ? 150 : 190, height: vertical ? 236 : 300)
                 if showSide {
                     SidePlate(led: led, selection: $selection)
                 }
