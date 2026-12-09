@@ -2,103 +2,259 @@ import AppKit
 import M913Kit
 import SwiftUI
 
+/// Buttons: the live mouse on the left, the side buttons in the pairs you use together
+/// (1 with 4, 2 with 5, 3 with 6, 7 with 10, 8 with 11, 9 with 12) in the middle, and the
+/// chosen button's settings on the right.
 struct ButtonsView: View {
     @EnvironmentObject var state: AppState
     @State private var profileID: UUID?
     @State private var confirmUnique = false
+    @State private var selection: PhysicalButton? = PhysicalButton.allCases.first {
+        "\($0)" == ProcessInfo.processInfo.environment["M913_SELECT"] } ?? .side1
+
+    static let pairs: [[Int]] = [[1, 4], [2, 5], [3, 6], [7, 10], [8, 11], [9, 12]]
 
     private var profileIndex: Int {
         state.software.profiles.firstIndex { $0.id == (profileID ?? state.software.defaultProfile.id) } ?? 0
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Picker("Profile", selection: Binding(
-                    get: { profileID ?? state.software.defaultProfile.id },
-                    set: { profileID = $0 })) {
-                    ForEach(state.software.profiles) { Text($0.name).tag($0.id) }
-                }
-                .frame(maxWidth: 260)
-                Spacer()
-                Button("Read from mouse") { state.readFromMouse() }.disabled(!state.connected || state.busy)
-                Button("Save onboard buttons") { state.writeToMouse([.buttons]) }
-                    .disabled(!state.connected || state.busy || !state.onboardLoaded)
-                    .help("Writes the onboard column to the mouse. A backup is taken first.")
-                Button("Make side buttons remappable…") { confirmUnique = true }
-                    .disabled(!state.connected || state.busy || !state.onboardLoaded)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .bottom) {
+                PaneHeader(title: "Buttons", subtitle: "Pick a button on the mouse or in the pairs below, then set what it does.")
+                profilePicker
             }
-            .padding()
-            .alert("Give each side button its own key?", isPresented: $confirmUnique) {
-                Button("Do it") { state.makeSideButtonsRemappable() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("The mouse will send F13 to F24 from the side buttons, and this app turns them back into what they do now (in the Default profile), so you can then change each one per app. The setting is stored in the mouse: on a computer without this app, the side buttons will send F13 to F24. A backup is taken first.")
-            }
-
             if !state.ambiguousSideButtons.isEmpty && state.software.remapperEnabled {
-                Text("Side buttons \(state.ambiguousSideButtons.map(String.init).joined(separator: ", ")) send the same key with different modifiers, so the remapper cannot tell them apart. Use \"Make side buttons remappable\" to fix this.")
-                    .font(.callout).foregroundStyle(.orange).padding(.horizontal)
+                Label("Side buttons \(state.ambiguousSideButtons.map(String.init).joined(separator: ", ")) send the same key with different modifiers, so the remapper cannot tell them apart. \"Give each its own key\" fixes this.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(.orange)
+                    .glassCard(padding: 12, corner: 14)
             }
+            HStack(alignment: .top, spacing: 18) {
+                VStack(spacing: 14) {
+                    MouseView(selection: $selection, showSide: false)
+                        .padding(.vertical, 10)
+                    Text("Live: buttons light up as you press them")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(width: 230)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .glassCard()
 
-            Table(PhysicalButton.displayOrder) {
-                TableColumn("Button") { b in
-                    Text(b.name).fontWeight(.medium)
-                }
-                .width(110)
-                TableColumn("Onboard (stored in the mouse)") { b in
-                    OnboardPicker(action: Binding(
-                        get: { state.onboard.buttons[b] ?? .disabled },
-                        set: { state.onboard.buttons[b] = $0 }), button: b)
-                }
-                TableColumn("Sends") { b in
-                    if let n = b.sideNumber {
-                        HStack {
-                            Text(state.software.buttonTriggers[n]?.label ?? "Unknown").foregroundStyle(.secondary)
-                            if state.learningButton == n {
-                                Text("Press it now…").foregroundStyle(.orange)
-                                Button("Cancel") { state.cancelLearn() }
-                            } else {
-                                Button("Learn") { state.learn(sideButton: n) }.disabled(!state.connected)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        pairBlock(title: "Upper side buttons", pairs: Array(Self.pairs.prefix(3)))
+                        pairBlock(title: "Lower side buttons", pairs: Array(Self.pairs.suffix(3)))
+                        CardTitle(text: "Main buttons", icon: "computermouse")
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            ForEach([PhysicalButton.left, .right, .middle, .fire], id: \.self) { b in
+                                ButtonChip(button: b, selection: $selection, profileIndex: profileIndex)
                             }
                         }
-                    } else {
-                        Text(systemTriggerLabel(b)).foregroundStyle(.secondary)
+                    }
+                    .padding(2)
+                }
+                .frame(minWidth: 380)
+
+                ButtonInspector(button: selection ?? .side1, profileIndex: profileIndex, selection: $selection)
+                    .frame(width: 320)
+            }
+            actionBar
+        }
+        .padding(24)
+        .alert("Give each side button its own key?", isPresented: $confirmUnique) {
+            Button("Do it") { state.makeSideButtonsRemappable() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The mouse will send F13 to F24 from the side buttons, and this app turns them back into what they do now (in the Default profile), so you can then change each one per app. The setting is stored in the mouse: on a computer without this app, the side buttons will send F13 to F24. A backup is taken first.")
+        }
+    }
+
+    private var profilePicker: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "app.badge").foregroundStyle(.secondary)
+            Picker("Profile", selection: Binding(
+                get: { profileID ?? state.software.defaultProfile.id },
+                set: { profileID = $0 })) {
+                ForEach(state.software.profiles) { Text($0.name).tag($0.id) }
+            }
+            .labelsHidden()
+            .frame(width: 180)
+        }
+        .glassCard(padding: 8, corner: 14)
+    }
+
+    private func pairBlock(title: String, pairs: [[Int]]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardTitle(text: title, icon: "square.grid.3x3")
+            HStack(spacing: 12) {
+                ForEach(pairs, id: \.self) { pair in
+                    VStack(spacing: 0) {
+                        ButtonChip(button: .side(pair[0]), selection: $selection, profileIndex: profileIndex, compact: true)
+                        // The link between the two buttons of a pair
+                        Rectangle().fill(state.accent.opacity(0.5)).frame(width: 2, height: 10)
+                        ButtonChip(button: .side(pair[1]), selection: $selection, profileIndex: profileIndex, compact: true)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 10) {
+            Button { state.readFromMouse() } label: { Label("Read from mouse", systemImage: "arrow.down.circle") }
+                .disabled(!state.connected || state.busy)
+            Button { confirmUnique = true } label: { Label("Give each side button its own key…", systemImage: "wand.and.stars") }
+                .disabled(!state.connected || state.busy || !state.onboardLoaded)
+            Spacer()
+            Text("Saved to the mouse: works on any computer. On this Mac: needs the app running.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button { state.writeToMouse([.buttons]) } label: { Label("Save to mouse", systemImage: "square.and.arrow.down") }
+                .buttonStyle(GlassButtonStyle(prominent: true, tint: state.accent))
+                .disabled(!state.connected || state.busy || !state.onboardLoaded)
+        }
+        .buttonStyle(GlassButtonStyle())
+    }
+}
+
+/// One button as a tappable glass chip: number, what the mouse does, what the Mac adds.
+struct ButtonChip: View {
+    @EnvironmentObject var state: AppState
+    let button: PhysicalButton
+    @Binding var selection: PhysicalButton?
+    let profileIndex: Int
+    var compact = false
+
+    var body: some View {
+        let selected = selection == button
+        let pressed = state.livePressed.contains(button)
+        HStack(spacing: 10) {
+            Text(button.sideNumber.map(String.init) ?? String(button.name.prefix(1)))
+                .font(.system(.callout, design: .rounded).weight(.bold))
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(pressed ? AnyShapeStyle(state.accent.gradient) : AnyShapeStyle(Color.white.opacity(0.10))))
+                .overlay(Circle().strokeBorder(selected ? state.accent : .white.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 2) {
+                if !compact || button.sideNumber == nil {
+                    Text(button.name).font(.caption).foregroundStyle(.secondary)
+                }
+                Text(state.onboardLabel(button)).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.tail)
+                if let mac = state.remapLabel(button, profileIndex: profileIndex) {
+                    Label(mac, systemImage: "laptopcomputer").font(.caption2).foregroundStyle(state.accent).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 10, corner: 14, highlighted: selected || pressed, tint: state.accent)
+        .scaleEffect(pressed ? 0.97 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(Theme.spring) { selection = button } }
+        .animation(Theme.quick, value: pressed)
+        .animation(Theme.spring, value: selected)
+    }
+}
+
+/// Everything about the chosen button.
+struct ButtonInspector: View {
+    @EnvironmentObject var state: AppState
+    let button: PhysicalButton
+    let profileIndex: Int
+    @Binding var selection: PhysicalButton?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Text(button.sideNumber.map(String.init) ?? String(button.name.prefix(1)))
+                        .font(.system(.title2, design: .rounded).weight(.bold))
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(state.accent.gradient))
+                        .shadow(color: state.accent.opacity(0.6), radius: 10)
+                    VStack(alignment: .leading) {
+                        Text(button.name).font(.title3.weight(.semibold))
+                        if let p = button.partner {
+                            Button("Pairs with \(p.name)") { withAnimation(Theme.spring) { selection = p } }
+                                .buttonStyle(.link).font(.caption)
+                        }
                     }
                 }
-                .width(220)
-                TableColumn("On this Mac (remapper)") { b in
-                    if let trigger = trigger(for: b) {
+
+                VStack(alignment: .leading, spacing: 8) {
+                    CardTitle(text: "Stored in the mouse", icon: "memorychip")
+                    OnboardPicker(action: Binding(
+                        get: { state.onboard.buttons[button] ?? .disabled },
+                        set: { state.onboard.buttons[button] = $0 }), button: button)
+                    Text("Works on any computer, even without this app.").font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(padding: 14, corner: 16)
+
+                if let n = button.sideNumber {
+                    VStack(alignment: .leading, spacing: 8) {
+                        CardTitle(text: "Reaches the Mac as", icon: "keyboard")
+                        HStack {
+                            Text(state.software.buttonTriggers[n]?.label ?? "Unknown")
+                            Spacer()
+                            if state.learningButton == n {
+                                Text("Press it now…").foregroundStyle(.orange)
+                                Button("Cancel") { state.cancelLearn() }.buttonStyle(GlassButtonStyle())
+                            } else {
+                                Button("Learn") { state.learn(sideButton: n) }
+                                    .buttonStyle(GlassButtonStyle()).disabled(!state.connected)
+                            }
+                        }
+                    }
+                    .glassCard(padding: 14, corner: 16)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    CardTitle(text: "On this Mac", icon: "laptopcomputer")
+                    if let trigger = state.trigger(for: button) {
                         SoftwareActionPicker(action: Binding(
                             get: { state.software.profiles[profileIndex].bindings[trigger] ?? .passThrough },
                             set: { state.software.profiles[profileIndex].bindings[trigger] = $0 }),
                             macros: state.software.macros, profiles: state.software.profiles)
+                        Text("Profile: \(state.software.profiles[profileIndex].name). Needs the remapper on (Overview).")
+                            .font(.caption).foregroundStyle(.secondary)
                     } else {
-                        Text("Onboard only").foregroundStyle(.tertiary)
+                        Text(button == .left || button == .right
+                             ? "Left and right click are never changed on the Mac, so you always keep a working mouse."
+                             : "Set it in the mouse above. Turn on \"Also remap back, forward and wheel click\" in Overview to change the wheel click on the Mac.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(padding: 14, corner: 16)
             }
-            Text("Onboard settings work on any computer with no software. The remapper column needs this app running, and covers actions the mouse cannot store: app shortcuts, text, media keys, macros with delays, per-app profiles.")
-                .font(.caption).foregroundStyle(.secondary).padding()
+            .padding(2)
+            .id(button)
+            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
         }
+        .animation(Theme.spring, value: button)
+    }
+}
+
+extension AppState {
+    func trigger(for b: PhysicalButton) -> Trigger? {
+        if let n = b.sideNumber { return software.buttonTriggers[n] }
+        return b == .middle && software.remapSystemMouseButtons ? .mouseButton(2) : nil
     }
 
-    private func trigger(for b: PhysicalButton) -> Trigger? {
-        if let n = b.sideNumber { return state.software.buttonTriggers[n] }
-        switch b {
-        case .middle: return state.software.remapSystemMouseButtons ? .mouseButton(2) : nil
-        default: return nil
+    func onboardLabel(_ b: PhysicalButton) -> String {
+        let a = onboard.buttons[b] ?? .disabled
+        if case .macro(let slot, let r) = a, let m = onboard.macros.first(where: { $0.slot == Int(slot) }) {
+            return "Macro: \(m.name), \(r.label)"
         }
+        return a.label
     }
 
-    private func systemTriggerLabel(_ b: PhysicalButton) -> String {
-        switch b {
-        case .left: return "Left click"
-        case .right: return "Right click"
-        case .middle: return "Wheel click"
-        case .fire: return "Rapid left clicks"
-        default: return ""
-        }
+    /// What the Mac adds on top, or nil when the button just does what the mouse sends.
+    func remapLabel(_ b: PhysicalButton, profileIndex: Int) -> String? {
+        guard let t = trigger(for: b), profileIndex < software.profiles.count,
+              let a = software.profiles[profileIndex].bindings[t], a != .passThrough else { return nil }
+        return a.label
     }
 }
 
@@ -160,7 +316,7 @@ struct OnboardPicker: View {
                 Divider()
                 Button("Disabled") { action = .disabled }
             }
-            .frame(maxWidth: 230)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if button == .left, action != .mouse(.left) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     .help("Left click is not a left click any more. Keep another button on left click so you can undo this.")

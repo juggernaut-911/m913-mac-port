@@ -10,7 +10,9 @@ struct MacrosView: View {
     @State private var selection: UUID?
 
     var body: some View {
-        HSplitView {
+        VStack(alignment: .leading, spacing: 18) {
+        PaneHeader(title: "Macros", subtitle: "Sequences of keys, text, clicks and waits. Bind them to any button.")
+        HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading) {
                 List(selection: $selection) {
                     Section("On this Mac") {
@@ -42,17 +44,26 @@ struct MacrosView: View {
                         selection = nil
                     } label: { Image(systemName: "minus") }.disabled(selection == nil)
                 }
+                .buttonStyle(GlassButtonStyle())
                 .padding(8)
             }
-            .frame(minWidth: 180, maxWidth: 240)
+            .scrollContentBackground(.hidden)
+            .frame(width: 260)
+            .frame(maxHeight: .infinity)
+            .glassCard(padding: 8)
 
-            if let i = state.software.macros.firstIndex(where: { $0.id == selection }) {
-                MacroEditor(macro: $state.software.macros[i])
-            } else {
-                Text("Macros run in software, so they can use any key, text, delay or click, and repeat while held or toggle. Add one with +, then bind it in Buttons.")
-                    .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+                if let i = state.software.macros.firstIndex(where: { $0.id == selection }) {
+                    MacroEditor(macro: $state.software.macros[i]).scrollContentBackground(.hidden)
+                } else {
+                    EmptyHint(icon: "list.bullet.rectangle", text: "Macros run in software, so they can use any key, text, delay or click, and repeat while held or toggle. Add one with +, then bind it in Buttons. Macros made of keys and waits can also be stored in the mouse from the Buttons screen.")
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .glassCard(padding: 8)
         }
+        }
+        .padding(24).padding(.bottom, 40)
     }
 }
 
@@ -132,7 +143,9 @@ struct ProfilesView: View {
     @State private var selection: UUID?
 
     var body: some View {
-        HSplitView {
+        VStack(alignment: .leading, spacing: 18) {
+        PaneHeader(title: "App profiles", subtitle: "Buttons can do different things in different apps. Profiles switch by themselves.")
+        HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading) {
                 List(selection: $selection) {
                     ForEach(state.software.profiles) { p in
@@ -151,10 +164,15 @@ struct ProfilesView: View {
                         selection = nil
                     } label: { Image(systemName: "minus") }.disabled(selection == nil)
                 }
+                .buttonStyle(GlassButtonStyle())
                 .padding(8)
             }
-            .frame(minWidth: 200, maxWidth: 260)
+            .scrollContentBackground(.hidden)
+            .frame(width: 260)
+            .frame(maxHeight: .infinity)
+            .glassCard(padding: 8)
 
+            Group {
             if let i = state.software.profiles.firstIndex(where: { $0.id == selection }) {
                 Form {
                     TextField("Name", text: $state.software.profiles[i].name)
@@ -176,11 +194,16 @@ struct ProfilesView: View {
                     }
                 }
                 .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
             } else {
-                Text("The Default profile applies everywhere. Add a profile and attach apps to it to change the buttons only while those apps are in front.")
-                    .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyHint(icon: "app.badge", text: "The Default profile applies everywhere. Add a profile and attach apps to it to change the buttons only while those apps are in front.")
             }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .glassCard(padding: 8)
         }
+        }
+        .padding(24).padding(.bottom, 40)
     }
 
     private func addProfile() {
@@ -218,7 +241,8 @@ struct LabView: View {
     @State private var raw = "08 00 00 0a"
 
     var body: some View {
-        VSplitView {
+        VStack(alignment: .leading, spacing: 18) {
+            PaneHeader(title: "Lab", subtitle: "Raw memory and traffic, for checking exactly what the app reads and writes.")
             VStack(alignment: .leading) {
                 HStack {
                     TextField("Start (hex)", text: $start).frame(width: 90)
@@ -234,7 +258,8 @@ struct LabView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding()
+            .frame(maxHeight: .infinity)
+            .glassCard()
             VStack(alignment: .leading) {
                 HStack {
                     TextField("command addrHi addrLo len data…", text: $raw).font(.body.monospaced())
@@ -242,9 +267,14 @@ struct LabView: View {
                     Button("Clear log") { state.traffic.removeAll() }
                 }
                 List(Array(state.traffic.enumerated().reversed()), id: \.offset) { Text($0.element).font(.caption.monospaced()) }
+                    .scrollContentBackground(.hidden)
             }
-            .padding()
+            .frame(height: 220)
+            .glassCard()
         }
+        .textFieldStyle(.roundedBorder)
+        .buttonStyle(GlassButtonStyle())
+        .padding(24).padding(.bottom, 40)
     }
 
     private var hexDump: AttributedString {
@@ -269,5 +299,19 @@ struct LabView: View {
             row += 16
         }
         return out
+    }
+}
+
+/// Centred hint for empty panels.
+struct EmptyHint: View {
+    let icon: String
+    let text: String
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 40)).foregroundStyle(.secondary)
+            Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 420)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
     }
 }

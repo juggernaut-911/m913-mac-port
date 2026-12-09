@@ -10,10 +10,11 @@ struct M913PortApp: App {
         Window("M913 Port", id: "main") {
             ContentView()
                 .environmentObject(state)
-                .frame(minWidth: 900, minHeight: 620)
+                .frame(minWidth: 1180, minHeight: 760)
                 .onAppear { state.start() }
         }
-        .defaultSize(width: 1040, height: 700)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1280, height: 820)
 
         MenuBarExtra {
             MenuBarView().environmentObject(state)

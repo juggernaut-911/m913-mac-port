@@ -31,6 +31,11 @@ final class AppState: ObservableObject {
     @Published var learningButton: Int?          // side button number being learned
     @Published var lastTrigger: Trigger?
 
+    // Live view: buttons currently held, and a counter that ticks when the wheel turns.
+    @Published var livePressed: Set<PhysicalButton> = []
+    @Published var liveScroll = 0
+    private var mouseMonitors: [Any] = []
+
     // Lab
     @Published var traffic: [String] = []
     @Published var memoryDump: [UInt16: UInt8] = [:]
@@ -71,7 +76,13 @@ final class AppState: ObservableObject {
                 if self.traffic.count > 500 { self.traffic.removeFirst(self.traffic.count - 500) }
             }
         }
-        RemapEngine.shared.onTriggerSeen = { [weak self] t in self?.lastTrigger = t }
+        RemapEngine.shared.onTriggerSeen = { [weak self] t in
+            guard let self else { return }
+            self.lastTrigger = t
+            // Light up every side button that sends this key.
+            for (n, trig) in self.software.buttonTriggers where trig == t { self.flash(.side(n)) }
+        }
+        startMouseMonitors()
         if !inputMonitoring { M913Device.requestInputMonitoringAccess() }
         device.start(seize: software.remapperEnabled)
         RemapEngine.shared.apply(software)
@@ -200,6 +211,45 @@ final class AppState: ObservableObject {
             if e.delay > 0 { steps.append(.delay(ms: e.delay)) }
         }
         software.macros.append(Macro(name: m.name, steps: steps, repeatMode: .once))
+    }
+
+    /// Briefly lights a button in the live view (side buttons only report presses).
+    func flash(_ b: PhysicalButton) {
+        livePressed.insert(b)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in self?.livePressed.remove(b) }
+    }
+
+    /// Watches clicks and scrolling for the live view. Mouse events need no permission
+    /// for this, and macOS cannot say which mouse they came from, so any mouse shows.
+    private func startMouseMonitors() {
+        guard mouseMonitors.isEmpty else { return }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+                                           .otherMouseDown, .otherMouseUp, .scrollWheel]
+        let handle: (NSEvent) -> Void = { [weak self] e in
+            let type = e.type, number = e.buttonNumber
+            let dy = type == .scrollWheel ? e.scrollingDeltaY : 0
+            Task { @MainActor in self?.handleMouse(type: type, number: number, dy: dy) }
+        }
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handle) { mouseMonitors.append(g) }
+        if let l = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { e in handle(e); return e }) { mouseMonitors.append(l) }
+    }
+
+    private func handleMouse(type: NSEvent.EventType, number: Int, dy: CGFloat) {
+        let button: PhysicalButton?
+        switch type {
+        case .leftMouseDown, .leftMouseUp: button = .left
+        case .rightMouseDown, .rightMouseUp: button = .right
+        case .otherMouseDown, .otherMouseUp: button = number == 2 ? .middle : nil
+        case .scrollWheel:
+            if dy != 0 { liveScroll += dy > 0 ? 1 : -1 }
+            return
+        default: return
+        }
+        guard let b = button else { return }
+        switch type {
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown: livePressed.insert(b)
+        default: livePressed.remove(b)
+        }
     }
 
     /// Converts a remapper macro into one the mouse can store. Only key presses,

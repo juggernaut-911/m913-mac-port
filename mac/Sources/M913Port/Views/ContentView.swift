@@ -26,19 +26,16 @@ enum Pane: String, CaseIterable, Identifiable {
 
 struct ContentView: View {
     @EnvironmentObject var state: AppState
-    @State private var pane: Pane? = Pane.allCases.first { "\($0)" == ProcessInfo.processInfo.environment["M913_PANE"] } ?? .overview
+    @State private var pane: Pane = Pane.allCases.first { "\($0)" == ProcessInfo.processInfo.environment["M913_PANE"] } ?? .overview
+    @Namespace private var sidebarNS
 
     var body: some View {
-        NavigationSplitView {
-            List(Pane.allCases, selection: $pane) { p in
-                Label(p.rawValue, systemImage: p.icon).tag(p)
-            }
-            .navigationSplitViewColumnWidth(190)
-        } detail: {
-            VStack(spacing: 0) {
+        HStack(spacing: 0) {
+            sidebar
+            ZStack {
                 Group {
-                    switch pane ?? .overview {
-                    case .overview: OverviewView()
+                    switch pane {
+                    case .overview: OverviewView(pane: $pane)
                     case .buttons: ButtonsView()
                     case .performance: PerformanceView()
                     case .lighting: LightingView()
@@ -47,69 +44,181 @@ struct ContentView: View {
                     case .lab: LabView()
                     }
                 }
+                .id(pane)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 14)), removal: .opacity))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                StatusBar()
             }
+            .animation(Theme.spring, value: pane)
         }
+        .overlay(alignment: .bottomTrailing) { StatusPill().padding(16) }
+        .background(GlassBackdrop(tint: state.accent))
+        .preferredColorScheme(.dark)
+        .tint(state.accent)
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: "computermouse.fill")
+                    .font(.title2)
+                    .foregroundStyle(state.accent.gradient)
+                    .shadow(color: state.accent, radius: 8)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("M913").font(.system(.title3, design: .rounded).weight(.bold))
+                    Text("Impact Elite").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 10).padding(.top, 34).padding(.bottom, 18)
+
+            ForEach(Pane.allCases) { p in
+                Button { withAnimation(Theme.spring) { pane = p } } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: p.icon).frame(width: 20)
+                        Text(p.rawValue)
+                        Spacer()
+                    }
+                    .font(.callout.weight(pane == p ? .semibold : .regular))
+                    .foregroundStyle(pane == p ? .primary : .secondary)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background {
+                        if pane == p {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(state.accent.opacity(0.28))
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(state.accent.opacity(0.6)))
+                                .shadow(color: state.accent.opacity(0.4), radius: 8)
+                                .matchedGeometryEffect(id: "sel", in: sidebarNS)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .frame(width: 210)
+        .frame(maxHeight: .infinity)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
     }
 }
 
-struct StatusBar: View {
+/// Connection, activity and battery, floating bottom right.
+struct StatusPill: View {
     @EnvironmentObject var state: AppState
+    @State private var pulse = false
+
     var body: some View {
         HStack(spacing: 8) {
             Circle().fill(state.connected ? .green : .red).frame(width: 8, height: 8)
+                .shadow(color: state.connected ? .green : .red, radius: pulse ? 6 : 2)
+                .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true } }
             if state.busy { ProgressView().controlSize(.small) }
             Text(state.lastError ?? state.status)
                 .foregroundStyle(state.lastError == nil ? Color.secondary : Color.red)
                 .lineLimit(1)
-            Spacer()
-            if let b = state.battery { Label("\(b)%", systemImage: "battery.75") }
+            if let b = state.battery {
+                Divider().frame(height: 12)
+                Label("\(b)%", systemImage: b > 50 ? "battery.75" : "battery.25")
+            }
         }
-        .font(.callout)
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(.bar)
+        .font(.caption)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Capsule().fill(.ultraThinMaterial))
+        .overlay(Capsule().strokeBorder(.white.opacity(0.15)))
+        .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+        .animation(Theme.spring, value: state.status)
     }
 }
 
 struct OverviewView: View {
     @EnvironmentObject var state: AppState
+    @Binding var pane: Pane
+    @State private var selection: PhysicalButton?
 
     var body: some View {
-        Form {
-            Section("Mouse") {
-                LabeledContent("Receiver", value: state.connected ? "Connected" : "Not found")
-                LabeledContent("Battery", value: state.battery.map { "\($0)%" } ?? "Unknown")
-                LabeledContent("Settings read", value: state.onboardLoaded ? "Yes" : "Not yet")
-                HStack {
-                    Button("Read settings from mouse") { state.readFromMouse() }.disabled(!state.connected || state.busy)
-                    Button("Restore first backup…") { state.restoreBackup() }.disabled(!state.connected || state.busy || !Backup.exists)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                PaneHeader(title: "Your M913", subtitle: state.connected ? "Connected. Press any button to see it light up." : "Plug in the receiver and switch the mouse on.")
+
+                HStack(alignment: .top, spacing: 20) {
+                    VStack {
+                        MouseView(selection: $selection)
+                            .padding(.vertical, 16)
+                        if let s = selection {
+                            Button("Edit \(s.name) →") { withAnimation(Theme.spring) { pane = .buttons } }
+                                .buttonStyle(GlassButtonStyle(prominent: true, tint: state.accent))
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .glassCard()
+                    .animation(Theme.spring, value: selection)
+
+                    VStack(spacing: 12) {
+                        HStack(spacing: 12) {
+                            StatTile(icon: "dot.radiowaves.left.and.right", title: "Receiver", value: state.connected ? "Connected" : "Not found", good: state.connected)
+                            StatTile(icon: "battery.75", title: "Battery", value: state.battery.map { "\($0)%" } ?? "Unknown")
+                        }
+                        HStack(spacing: 12) {
+                            StatTile(icon: "speedometer", title: "DPI level \(state.onboard.activeDPILevel + 1)",
+                                     value: "\(state.onboard.dpiLevels[min(4, max(0, state.onboard.activeDPILevel))].x) DPI")
+                            StatTile(icon: "waveform.path.ecg", title: "Polling", value: state.onboard.pollingRate.label)
+                        }
+                        HStack(spacing: 12) {
+                            StatTile(icon: "lightbulb.fill", title: "Lighting", value: state.onboard.lighting.mode.label)
+                            StatTile(icon: "app.badge", title: "Active profile", value: RemapEngine.shared.activeProfile.name)
+                        }
+                        HStack {
+                            Button { state.readFromMouse() } label: { Label("Read from mouse", systemImage: "arrow.down.circle") }
+                                .disabled(!state.connected || state.busy)
+                            Button { state.restoreBackup() } label: { Label("Restore first backup…", systemImage: "clock.arrow.circlepath") }
+                                .disabled(!state.connected || state.busy || !Backup.exists)
+                        }
+                        .buttonStyle(GlassButtonStyle())
+                    }
+                    .frame(width: 360)
                 }
+
                 if !state.onboard.warnings.isEmpty {
-                    ForEach(state.onboard.warnings, id: \.self) { Text($0).foregroundStyle(.orange) }
+                    VStack(alignment: .leading) {
+                        ForEach(state.onboard.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                    }
+                    .glassCard()
+                }
+
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        CardTitle(text: "Permissions", icon: "lock.shield")
+                        PermissionRow(title: "Input Monitoring", detail: "Lets the app talk to the receiver and read the side buttons.",
+                                      granted: state.inputMonitoring) {
+                            M913Device.requestInputMonitoringAccess()
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
+                        }
+                        PermissionRow(title: "Accessibility", detail: "Lets the remapper send keys, clicks and macros.",
+                                      granted: state.accessibility) {
+                            ActionPerformer.requestAccessibility()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassCard()
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        CardTitle(text: "Remapper", icon: "arrow.triangle.swap")
+                        Toggle("Side buttons follow your app profiles", isOn: $state.software.remapperEnabled)
+                        Toggle("Also remap back, forward and wheel click (every mouse)", isOn: $state.software.remapSystemMouseButtons)
+                            .disabled(!state.software.remapperEnabled)
+                        Toggle("Open at login", isOn: Binding(get: { state.software.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
+                        Text("Last button seen: \(state.lastTrigger?.label ?? "none yet")").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .toggleStyle(.switch)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassCard()
                 }
             }
-            Section("Permissions") {
-                PermissionRow(title: "Input Monitoring", detail: "Lets the app talk to the receiver and read the side buttons.",
-                              granted: state.inputMonitoring) {
-                    M913Device.requestInputMonitoringAccess()
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
-                }
-                PermissionRow(title: "Accessibility", detail: "Lets the remapper send keys, clicks and macros.",
-                              granted: state.accessibility) {
-                    ActionPerformer.requestAccessibility()
-                }
-            }
-            Section("Remapper") {
-                Toggle("Run the remapper (side buttons follow your app profiles)", isOn: $state.software.remapperEnabled)
-                Toggle("Also remap back, forward and wheel click (applies to every mouse)", isOn: $state.software.remapSystemMouseButtons)
-                    .disabled(!state.software.remapperEnabled)
-                Toggle("Open at login", isOn: Binding(get: { state.software.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
-                LabeledContent("Active profile", value: RemapEngine.shared.activeProfile.name)
-                LabeledContent("Last button seen", value: state.lastTrigger?.label ?? "None yet")
-            }
+            .padding(24)
+            .padding(.bottom, 40)
         }
-        .formStyle(.grouped)
     }
 }
 
