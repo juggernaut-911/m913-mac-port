@@ -144,6 +144,8 @@ struct SidePlate: View {
             }
             .fixedSize()
             .padding(12)
+            // Flatten the 12 keys into one layer: cheaper to redraw 30 times a second.
+            .drawingGroup()
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.09)))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(led.opacity(0.6), lineWidth: 1.5))
             .shadow(color: led.opacity(0.5), radius: 14)
