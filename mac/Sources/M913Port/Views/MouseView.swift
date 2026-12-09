@@ -186,8 +186,6 @@ struct KeyCap: View {
             .scaleEffect(pressed ? 0.9 : (selected ? 1.06 : 1))
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(Theme.spring) { selection = button } }
-            .animation(Theme.quick, value: pressed)
-            .animation(Theme.spring, value: selected)
             .help(button.name)
     }
 }

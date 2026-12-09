@@ -27,7 +27,7 @@ struct MacrosView: View {
                                         Text("\(m.events.count) steps, slot \(m.slot + 1)").font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Button("Import") { state.importOnboardMacro(m) }.buttonStyle(.borderless)
+                                    Button("Import") { state.importOnboardMacro(m) }.buttonStyle(GlassButtonStyle()).controlSize(.small)
                                 }
                             }
                         }

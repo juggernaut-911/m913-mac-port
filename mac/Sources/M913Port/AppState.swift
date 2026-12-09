@@ -215,8 +215,10 @@ final class AppState: ObservableObject {
 
     /// Briefly lights a button in the live view (side buttons only report presses).
     func flash(_ b: PhysicalButton) {
-        livePressed.insert(b)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in self?.livePressed.remove(b) }
+        withAnimation(Theme.quick) { _ = livePressed.insert(b) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+            withAnimation(Theme.quick) { _ = self?.livePressed.remove(b) }
+        }
     }
 
     /// Watches clicks and scrolling for the live view. Mouse events need no permission
