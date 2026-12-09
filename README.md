@@ -19,7 +19,9 @@ Be clear-eyed about this before you write anything to the mouse.
 | Lighting | Confirmed: Off, Steady, Respiration, Neon; colour; brightness (Steady); speed 1 to 5 |
 | DPI | Five levels with colours; levels turn off from the top, as in the Windows app |
 | Second onboard profile | Not offered by the Windows app for this mouse. The app does per-app profiles in software instead |
-| The whole macOS app | **Written but never compiled or run.** No Mac was available. Expect a few compile fixes on first build |
+| The macOS app | **Built and launched on GitHub's Mac (macOS 15)** on every push: 16 tests pass, the app starts, and every tab is screenshotted with your real settings loaded |
+| The Mac app's writes | **Proven on your mouse.** The exact frames the Mac code builds were replayed from Windows (`tools/replay.py`): an edit (Neon, Calculator on side 12, macro on the fire button, Command+C, 1000 Hz) read back byte for byte and you saw it work; "Restore first backup" then put the memory back exactly as it was |
+| Still needs a real Mac with the mouse | macOS finding the receiver over IOKit, the permission prompts, and the remapper (exclusive grab of the side-button keys, per-app profiles, sending keys and macros) |
 
 Safety nets in the app:
 

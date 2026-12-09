@@ -115,7 +115,7 @@ struct OnboardPicker: View {
 
     var body: some View {
         HStack {
-            Menu(action.label) {
+            Menu(displayLabel) {
                 Section("Mouse") {
                     Button("Left click") { action = .mouse(.left) }
                     Button("Right click") { action = .mouse(.right) }
@@ -178,6 +178,14 @@ struct OnboardPicker: View {
 }
 
 extension OnboardPicker {
+    /// Names the macro instead of its slot number.
+    var displayLabel: String {
+        if case .macro(let slot, let r) = action, let m = state.onboard.macros.first(where: { $0.slot == Int(slot) }) {
+            return "Macro: \(m.name), \(r.label)"
+        }
+        return action.label
+    }
+
     @ViewBuilder
     func macroMenu(_ title: String, _ m: OnboardMacro) -> some View {
         Menu(title) {
