@@ -127,7 +127,10 @@ public struct OnboardConfig: Codable, Hashable, Sendable {
         }
         for slot in 0..<OnboardMacro.slotCount {
             let base = OnboardMacro.address(slot: slot)
-            guard let raw = bytes(base, Int(MemoryMap.macroStride)) else { continue }
+            // Read only as much as the slot uses, so a partial dump still shows its macros.
+            guard let head = bytes(base, 0x20) else { continue }
+            let used = min(Int(MemoryMap.macroStride), 0x20 + Int(head[0x1F]) * 5 + 1)
+            guard let raw = bytes(base, used) else { continue }
             if let macro = OnboardMacro.decode(slot: slot, bytes: raw) { c.macros.append(macro) }
         }
         return c
