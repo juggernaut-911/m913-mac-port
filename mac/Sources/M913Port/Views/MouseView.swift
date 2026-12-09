@@ -135,21 +135,27 @@ struct SidePlate: View {
         VStack(spacing: 8) {
             Text("SIDE").font(.caption2.weight(.semibold)).tracking(2).foregroundStyle(.secondary)
             VStack(spacing: 7) {
-                ForEach(0..<4, id: \.self) { row in
-                    HStack(spacing: 7) {
-                        ForEach(1...3, id: \.self) { col in
-                            let n = row * 3 + col
-                            KeyCap(button: PhysicalButton.side(n), label: "\(n)", led: led, selection: $selection)
-                                .frame(width: 44, height: 38)
-                        }
-                    }
-                    if row == 1 { Spacer().frame(height: 6) }
-                }
+                row(0)
+                row(1).padding(.bottom, 6)
+                row(2)
+                row(3)
             }
+            .fixedSize()
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.09)))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(led.opacity(0.6), lineWidth: 1.5))
             .shadow(color: led.opacity(0.5), radius: 14)
+        }
+    }
+}
+
+extension SidePlate {
+    fileprivate func row(_ r: Int) -> some View {
+        HStack(spacing: 7) {
+            ForEach(r * 3 + 1 ... r * 3 + 3, id: \.self) { n in
+                KeyCap(button: PhysicalButton.side(n), label: "\(n)", led: led, selection: $selection)
+                    .frame(width: 44, height: 38)
+            }
         }
     }
 }
@@ -166,7 +172,7 @@ struct KeyCap: View {
         let selected = selection == button
         Text(label)
             .font(.system(.callout, design: .rounded).weight(.bold))
-            .foregroundStyle(pressed ? .white : led == .clear ? Color.white.opacity(0.6) : led)
+            .foregroundStyle(.white.opacity(pressed ? 1 : 0.85))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -174,7 +180,7 @@ struct KeyCap: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .strokeBorder(selected ? state.accent : .white.opacity(0.12), lineWidth: selected ? 2 : 1))
-            .shadow(color: pressed ? state.accent : .clear, radius: 10)
+            .shadow(color: pressed ? state.accent : led.opacity(0.35), radius: pressed ? 10 : 4)
             .scaleEffect(pressed ? 0.9 : (selected ? 1.06 : 1))
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(Theme.spring) { selection = button } }

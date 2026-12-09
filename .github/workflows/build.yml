@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p shots
           for p in overview buttons performance lighting macros profiles lab; do
-            M913_PANE=$p M913_DEMO_IMAGE="$GITHUB_WORKSPACE/dumps/pre-replay.txt" "build/M913 Port.app/Contents/MacOS/M913Port" >> launch.log 2>&1 &
+            M913_FIT=0.78 M913_PANE=$p M913_DEMO_IMAGE="$GITHUB_WORKSPACE/dumps/pre-replay.txt" "build/M913 Port.app/Contents/MacOS/M913Port" >> launch.log 2>&1 &
             PID=$!
             sleep 8
             screencapture -x "shots/$p.png" || true
@@ -41,7 +41,7 @@ jobs:
           done
           # The mouse as the Mac write test left it: media key, macro button, Neon lighting.
           for p in buttons lighting; do
-            M913_SELECT=fire M913_PANE=$p M913_DEMO_IMAGE="$GITHUB_WORKSPACE/dumps/after-change.txt" "build/M913 Port.app/Contents/MacOS/M913Port" >> launch.log 2>&1 &
+            M913_SELECT=fire M913_FIT=0.78 M913_PANE=$p M913_DEMO_IMAGE="$GITHUB_WORKSPACE/dumps/after-change.txt" "build/M913 Port.app/Contents/MacOS/M913Port" >> launch.log 2>&1 &
             PID=$!; sleep 8; screencapture -x "shots/edited-$p.png" || true
             kill $PID || { echo "App died on the edited $p tab"; exit 1; }; sleep 1
           done

@@ -139,7 +139,8 @@ struct ButtonChip: View {
                 if !compact || button.sideNumber == nil {
                     Text(button.name).font(.caption).foregroundStyle(.secondary)
                 }
-                Text(state.onboardLabel(button)).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.tail)
+                Text(state.onboardLabel(button)).font(.callout.weight(.medium)).lineLimit(2).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let mac = state.remapLabel(button, profileIndex: profileIndex) {
                     Label(mac, systemImage: "laptopcomputer").font(.caption2).foregroundStyle(state.accent).lineLimit(1)
                 }

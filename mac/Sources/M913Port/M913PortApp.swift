@@ -5,16 +5,27 @@ import SwiftUI
 @main
 struct M913PortApp: App {
     @StateObject private var state = AppState()
+    static let fitScale: CGFloat? = ProcessInfo.processInfo.environment["M913_FIT"].flatMap { Double($0) }.map { CGFloat($0) }
 
     var body: some Scene {
         Window("M913 Port", id: "main") {
-            ContentView()
-                .environmentObject(state)
-                .frame(minWidth: 1180, minHeight: 760)
-                .onAppear { state.start() }
+            Group {
+                if let s = Self.fitScale {
+                    // Screenshot mode for small screens (the CI Mac is 1024 x 768): lay out at
+                    // full size and scale the whole window down, so nothing is cut off.
+                    ContentView()
+                        .frame(width: 1280, height: 820)
+                        .scaleEffect(s, anchor: .topLeading)
+                        .frame(width: 1280 * s, height: 820 * s, alignment: .topLeading)
+                } else {
+                    ContentView().frame(minWidth: 1180, minHeight: 760)
+                }
+            }
+            .environmentObject(state)
+            .onAppear { state.start() }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1280, height: 820)
+        .defaultSize(width: Self.fitScale.map { 1280 * $0 } ?? 1280, height: Self.fitScale.map { 820 * $0 } ?? 820)
 
         MenuBarExtra {
             MenuBarView().environmentObject(state)

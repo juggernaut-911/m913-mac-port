@@ -83,14 +83,14 @@ struct DPIRow: View {
                 Circle().fill(Color(rgb: level.color)).frame(width: 10, height: 10)
                     .shadow(color: Color(rgb: level.color), radius: active ? 6 : 2)
                 Text("Level \(index + 1)").frame(width: 60, alignment: .leading)
-                Slider(value: dpiBinding(\.x), in: 100...16000, step: 100)
+                Slider(value: dpiBinding(\.x), in: 100...16000)
                 Text("\(level.x)").font(.system(.body, design: .rounded).weight(.semibold)).monospacedDigit().frame(width: 64, alignment: .trailing)
             }
             if !linkXY {
                 HStack {
                     Spacer().frame(width: 108)
                     Text("Y").frame(width: 0)
-                    Slider(value: dpiBinding(\.y), in: 100...16000, step: 100)
+                    Slider(value: dpiBinding(\.y), in: 100...16000)
                     Text("\(level.y)").monospacedDigit().frame(width: 60, alignment: .trailing)
                 }
             }
