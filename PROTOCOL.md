@@ -71,22 +71,22 @@ A one-byte value is stored as a pair `[v, 0x55 - v]`. Every pair, DPI slot, colo
 
 | Address | Size | Content | In the dump | Trust |
 |---|---|---|---|---|
-| 0x0000 | 2 | Polling rate. mouse_m908 reads 1 = 1000 Hz, 2 = 500, 4 = 250, 8 = 125 | `08 4d` (125 Hz by that reading; check what the Windows app shows) | W dump, R ? |
-| 0x0002 | 2 | Number of enabled DPI levels | 5 | W dump |
+| 0x0000 | 2 | Polling rate: 1 = 1000 Hz, 2 = 500, 4 = 250, 8 = 125 | `08 4d` (the Windows app shows 125 Hz) | W |
+| 0x0002 | 2 | Number of enabled DPI levels. The Windows app shows 5 levels and only turns them off from the top | 5 | W |
 | 0x0004 | 2 | Active DPI level (0 based) | 0 | W dump |
 | 0x000C | 4 x 8 | DPI slots `[x code, y code, 00, chk]`; codes in `DPITable.swift` | 1000, 2000, 4000, 8000, 16000, then 16000 x 3 | W dump |
 | 0x002C | 4 x 8 | DPI colours `[r, g, b, chk]` | red, blue, green, yellow, (255,85,125), ... | W dump |
 | 0x004C | 2 | "DpiRGB" flag per the official software | 0 | W dump, O |
 | 0x004E | 2 | Unknown | 0x80 | W dump |
 | 0x0050 | 2 | Unknown | 3 | W dump |
-| 0x0054 | 4 | Lighting colour | blue | W dump |
-| 0x0058 | 2 | Lighting mode | 2 | W dump, meaning ? |
-| 0x005A | 2 | Brightness | 0x80 | W dump |
-| 0x005C | 2 | Effect speed | 3 | W dump |
+| 0x0054 | 4 | Lighting colour `[r, g, b, chk]` | blue | W |
+| 0x0058 | 2 | Lighting mode: 0 Off, 1 Steady, 2 Respiration, 3 Neon | 2 | W |
+| 0x005A | 2 | Brightness 1 to 255 (Steady only) | 0x80 | W |
+| 0x005C | 2 | Effect speed 1 (slow) to 5 (fast), Respiration and Neon | 3 | W |
 | 0x0060 | 4 x 16 | Button table | see below | W dump |
 | 0x00A0 | 10 | Unknown ("MainRGB" per the official software) | `04 ff 00 00 13 ff 40 00 55 ff` | W dump, O |
 | 0x0100 | 0x20 x 16 | Keyboard combo block per button | see below | W dump |
-| 0x0300 | 0x180 x 15 | Macro slots | "ValheimHeal" in slot 2 (0x0480) | W dump |
+| 0x0300 | 0x180 x 16 | Macro slots, one per button (slot = button table index) | "ValheimHeal" in slot 2 (0x0480) | W |
 
 Button table order: side 1 to 6, right, left, side 7, side 8, middle, fire, side 9 to 12.
 
@@ -97,14 +97,16 @@ Button entry `[type, a, b, chk]`:
 | 00 | 00 00 | Disabled |
 | 01 | mask, 00 | Mouse buttons: 01 left, 02 right, 04 middle, 08 back, 10 forward |
 | 02 | 01 / 02 / 03 | DPI cycle / up / down |
-| 04 | 14 03 | Rapid fire (interval, count) |
-| 05 | 00 00 | Keyboard key or combo, see the combo block |
+| 04 | speed, times | Fire key: speed 3 to 255 (smaller is faster), times 0 to 3. "Three click" is `32 03` |
+| 05 | 00 00 | Keyboard key, combo or multimedia key, see the combo block |
+| 06 | slot, repeat | Run onboard macro. repeat: N = cycle N times, FE = until the key is released, FF = until any key is pressed |
 | 07 | 00 00 | Polling rate cycle |
-| 08 | 00 00 | Lighting toggle |
-| 09 | 00 00 | Profile switch |
-| ? | ? | Run macro: not seen yet, no button was on a macro when dumped |
+| 08 | 00 00 | RGB on/off |
+| 09 | 00 00 | Profile switch (from mouse_m908; the Windows app for the M913 does not offer it) |
 
 Combo block: `[n, (flags, code, 00) x n, chk]`, flags `0x80` press, `0x40` release, low bit `1` for an ordinary key (code = HID usage) and `0` for a modifier (code = modifier bit mask). Order for a combo: modifiers down, key down, modifiers up, key up (confirmed by the Alt+Tab block in the dump).
+
+Multimedia keys use the same block with flag bit `0x02` and a 16-bit consumer usage, low byte first: Play/Pause is `02 82 cd 00 42 cd 00 f5`, Calculator is `02 82 92 01 42 92 01 69` (W).
 
 Your side buttons, as read from the mouse:
 
@@ -131,11 +133,16 @@ Left, right, wheel click and the fire button are on their defaults.
 
 Flags and codes are as in the combo blocks. Every event in the dump ended `00 00 03`, read as a delay after the event (unit unconfirmed). "ValheimHeal" is F5, H, E, A, L, Enter, F5.
 
+## How these were confirmed (9 December 2026)
+
+Each option was changed once in the official Windows app (driver 3.1) and the mouse's memory was read back and diffed (`tools/snapdiff.py`, snapshots in `dumps/`). Afterwards everything was set back and settings memory 0x00 to 0xFF matched the original dump byte for byte. Two leftovers stay in otherwise unused areas: a Calculator block at 0x0260 (button 16's combo block, ignored while that button is the fire key) and a copy of ValheimHeal in slot 12 (0x1380).
+
+When a macro is assigned, the Windows app copies it into the slot with the button's own index and writes `[06, slot, repeat]`. The Mac app does the same.
+
 ## Still unknown
 
-* Which button-table type runs an onboard macro.
-* Second onboard profile (the mode switch underneath).
-* Meaning of the lighting mode numbers, 0x004E, 0x0050 and 0x00A0.
-* Whether polling value 8 really means 125 Hz on the M913.
+* Second onboard profile (the mode switch underneath). The Windows app has no profile switching for this mouse either.
+* 0x004E, 0x0050 and 0x00A0. None of the Windows app's options changed them.
+* Macro event delay unit (every recorded event ends `00 00 03`).
 
 The Lab tab in the Mac app and `tools/m913cli.py dump` / `diff` close these gaps: change one thing in the Windows app, dump, diff.

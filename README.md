@@ -12,10 +12,13 @@ Be clear-eyed about this before you write anything to the mouse.
 | Frame format and checksum | **Verified on Windows** (the receiver answered status, handshake and mode commands) |
 | Reading settings from the mouse | **Verified on Windows.** Once the mouse woke, its whole memory read back (`dumps/mem-20261209-120703.txt`) |
 | Button table, combo keys, DPI levels and colours | **Verified against your mouse's real memory.** Every checksum passes, your side-button combos decode, and a unit test re-encodes them byte for byte |
-| Onboard macros | **Format decoded** from your "ValheimHeal" macro; the app can import them into software macros. Assigning a button to an onboard macro is still unknown |
-| Polling rate | Address confirmed; whether value 8 means 125 Hz is not |
-| Lighting | Addresses confirmed; what each mode number means is not |
-| Second onboard profile | Unknown. The app does profiles in software instead |
+| Every option in the Windows app | **Checked one by one on 9 December 2026.** Each was changed in the Redragon app, the mouse's memory was read back, and the Mac app was made to write the same bytes (see `PROTOCOL.md` and `WindowsAppCaptureTests.swift`) |
+| Button functions | Mouse buttons, Three click, Fire key (speed and times), DPI loop, polling rate switch, RGB on/off, key combinations, all 18 multimedia keys, Disable, and Macro with its three repeat modes |
+| Onboard macros | Format decoded from your "ValheimHeal" macro. A button can run one from the mouse itself; Mac macros made of keys and waits can be copied into the mouse |
+| Polling rate | Confirmed: 125, 250, 500, 1000 Hz |
+| Lighting | Confirmed: Off, Steady, Respiration, Neon; colour; brightness (Steady); speed 1 to 5 |
+| DPI | Five levels with colours; levels turn off from the top, as in the Windows app |
+| Second onboard profile | Not offered by the Windows app for this mouse. The app does per-app profiles in software instead |
 | The whole macOS app | **Written but never compiled or run.** No Mac was available. Expect a few compile fixes on first build |
 
 Safety nets in the app:

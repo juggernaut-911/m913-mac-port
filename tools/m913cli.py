@@ -61,6 +61,20 @@ def diff(a, b):
             print("%04x  %s -> %s" % (addr, "%02x" % ma[addr] if addr in ma else "--", "%02x" % mb[addr] if addr in mb else "--"))
 
 
+def peek(*specs):
+    """peek 0060:40 02e0:20 ... -> hex of each region"""
+    m = M913()
+    for spec in specs:
+        a, n = spec.split(":")
+        a = int(a, 16); n = int(n, 16)
+        out = bytearray()
+        for off in range(0, n, 10):
+            k = min(10, n - off)
+            r = m.xfer(pkt(0x08, a + off, k), 1500)
+            out += r[6:6 + k] if r else bytes([0xEE]) * k
+        print("%04x %s" % (a, out.hex(" ")))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    {"status": lambda: status(), "dump": lambda: dump(*sys.argv[2:3]), "diff": lambda: diff(*sys.argv[2:4])}[cmd]()
+    {"status": lambda: status(), "dump": lambda: dump(*sys.argv[2:3]), "diff": lambda: diff(*sys.argv[2:4]), "peek": lambda: peek(*sys.argv[2:])}[cmd]()

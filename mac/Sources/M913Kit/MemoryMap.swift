@@ -13,9 +13,10 @@
 import Foundation
 
 public enum MemoryMap {
-    /// Polling rate as a pair. 1 = 1000 Hz, 2 = 500 Hz, 4 = 250 Hz, 8 = 125 Hz.        [R]
+    /// Polling rate as a pair. 1 = 1000 Hz, 2 = 500 Hz, 4 = 250 Hz, 8 = 125 Hz.        [W]
     public static let reportRate: UInt16 = 0x0000
-    /// Number of enabled DPI levels (1...5) as a pair.                                 [R]
+    /// Number of enabled DPI levels (1...5) as a pair. The Windows app only turns
+    /// levels off from the top, so levels 1...count are the enabled ones.             [W]
     public static let dpiLevelCount: UInt16 = 0x0002
     /// Currently active DPI level index (0 based) as a pair.                           [R]
     public static let activeDPILevel: UInt16 = 0x0004
@@ -23,13 +24,13 @@ public enum MemoryMap {
     public static let dpiLevels: UInt16 = 0x000C
     /// DPI indicator colours: 4 bytes each [r, g, b, checksum], 8 slots.                [R][W dump]
     public static let dpiColors: UInt16 = 0x002C
-    /// Lighting colour [r, g, b, checksum]. Dump: 00 00 ff 56 (blue).                   [R][W dump]
+    /// Lighting colour [r, g, b, checksum]. Dump: 00 00 ff 56 (blue).                   [W]
     public static let ledColor: UInt16 = 0x0054
-    /// Lighting mode pair. Dump: 2. Meaning of each number still unconfirmed.            [R][W dump][?]
+    /// Lighting mode pair. 0 off, 1 steady, 2 respiration, 3 neon.                     [W]
     public static let ledMode: UInt16 = 0x0058
-    /// Lighting brightness pair (0...255).                                              [R][?]
+    /// Lighting brightness pair, 1...255 (the Windows slider; used by Steady).           [W]
     public static let ledBrightness: UInt16 = 0x005A
-    /// Lighting speed pair, 3 seen for breathing and rainbow.                           [R][?]
+    /// Lighting speed pair, 1 (slow) ... 5 (fast); used by Respiration and Neon.        [W]
     public static let ledSpeed: UInt16 = 0x005C
     /// Button mapping table: 16 buttons x 4 bytes.                                      [R][O]
     public static let keyMatrix: UInt16 = 0x0060
@@ -50,7 +51,7 @@ public enum MemoryMap {
         (0x0000, 0x00A0),   // settings + key matrix
         (0x00A0, 0x0060),   // whatever lives above the key matrix ("MainRGB" at 0xA0 per [O])
         (0x0100, 0x0200),   // keyboard combo blocks
-        (0x0300, 0x0180 * 15),   // onboard macro slots
+        (0x0300, 0x0180 * 16),   // onboard macro slots, one per button
     ]
 }
 

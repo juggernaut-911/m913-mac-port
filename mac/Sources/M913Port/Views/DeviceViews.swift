@@ -79,7 +79,7 @@ struct LightingView: View {
     var body: some View {
         Form {
             Section {
-                Text("Lighting addresses come from partial reverse engineering. Check the result on the mouse after saving; the Lab tab shows exactly what changed.")
+                Text("Every lighting setting here was checked against the Windows app on this mouse. Brightness applies to Steady; speed applies to Respiration and Neon.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Effect") {
@@ -90,9 +90,11 @@ struct LightingView: View {
                     get: { Color(rgb: state.onboard.lighting.color) },
                     set: { state.onboard.lighting.color = $0.rgb }))
                 Slider(value: Binding(get: { Double(state.onboard.lighting.brightness) },
-                                      set: { state.onboard.lighting.brightness = UInt8($0) }), in: 0...255) { Text("Brightness") }
-                Stepper("Speed: \(state.onboard.lighting.speed)", value: Binding(
-                    get: { Int(state.onboard.lighting.speed) }, set: { state.onboard.lighting.speed = UInt8($0) }), in: 1...8)
+                                      set: { state.onboard.lighting.brightness = UInt8($0) }), in: 1...255) { Text("Brightness") }
+                    .disabled(state.onboard.lighting.mode != .steady)
+                Stepper("Speed: \(state.onboard.lighting.speed) of 5", value: Binding(
+                    get: { Int(state.onboard.lighting.speed) }, set: { state.onboard.lighting.speed = UInt8($0) }), in: 1...5)
+                    .disabled(state.onboard.lighting.mode == .steady || state.onboard.lighting.mode == .off)
             }
             Section {
                 Button("Save lighting to mouse") { state.writeToMouse([.lighting]) }

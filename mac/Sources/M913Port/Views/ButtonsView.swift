@@ -105,9 +105,13 @@ struct ButtonsView: View {
 // MARK: Onboard action picker
 
 struct OnboardPicker: View {
+    @EnvironmentObject var state: AppState
     @Binding var action: OnboardAction
     let button: PhysicalButton
     @State private var recording = false
+    @State private var editingFire = false
+
+    private static let repeats: [OnboardMacroRepeat] = [.times(1), .times(2), .times(3), .times(5), .untilReleased, .untilAnyKey]
 
     var body: some View {
         HStack {
@@ -118,17 +122,39 @@ struct OnboardPicker: View {
                     Button("Middle click") { action = .mouse(.middle) }
                     Button("Back") { action = .mouse(.back) }
                     Button("Forward") { action = .mouse(.forward) }
-                    Button("Rapid fire") { action = .fire(interval: 0x14, count: 3) }
+                    Button("Three click") { action = .fire(interval: 0x32, count: 3) }
+                    Button("Fire key…") { editingFire = true }
                 }
                 Section("Keyboard") {
                     Button("Record a key or combo…") { recording = true }
+                    Menu("Multimedia") {
+                        ForEach(MediaUsage.all, id: \.usage) { m in
+                            Button(m.name) { action = .media(m.usage) }
+                        }
+                    }
+                    Menu("Macro (stored in the mouse)") {
+                        if !state.onboard.macros.isEmpty {
+                            Section("Already in the mouse") {
+                                ForEach(state.onboard.macros) { m in macroMenu(m.name, m) }
+                            }
+                        }
+                        let soft = state.software.macros.compactMap { m in state.onboardMacro(from: m).map { (m.id, $0) } }
+                        if !soft.isEmpty {
+                            Section("From your Mac macros (keys and waits only)") {
+                                ForEach(soft, id: \.0) { item in macroMenu(item.1.name, item.1) }
+                            }
+                        }
+                        if state.onboard.macros.isEmpty && soft.isEmpty {
+                            Text("No macros yet. Make one in the Macros tab.")
+                        }
+                    }
                 }
                 Section("Mouse functions") {
                     Button("DPI cycle") { action = .dpiCycle }
                     Button("DPI up") { action = .dpiUp }
                     Button("DPI down") { action = .dpiDown }
                     Button("Polling rate cycle") { action = .pollingRateCycle }
-                    Button("Lighting on/off") { action = .lightingToggle }
+                    Button("RGB on/off") { action = .lightingToggle }
                     Button("Profile switch") { action = .profileSwitch }
                 }
                 Divider()
@@ -140,10 +166,50 @@ struct OnboardPicker: View {
                     .help("Left click is not a left click any more. Keep another button on left click so you can undo this.")
             }
         }
+        .sheet(isPresented: $editingFire) {
+            FireKeySheet(action: $action)
+        }
         .sheet(isPresented: $recording) {
             KeyRecorderSheet { mods, keys in
                 action = .keyCombo(modifiers: mods, keys: keys)
             }
+        }
+    }
+}
+
+extension OnboardPicker {
+    @ViewBuilder
+    func macroMenu(_ title: String, _ m: OnboardMacro) -> some View {
+        Menu(title) {
+            ForEach(Self.repeats, id: \.byte) { r in
+                Button("Run " + r.label) { state.assignOnboardMacro(m, to: button, repeat: r) }
+            }
+        }
+    }
+}
+
+/// Fire key settings, as in the Windows app: speed 3...255 (smaller is faster) and times 0...3.
+struct FireKeySheet: View {
+    @Binding var action: OnboardAction
+    @Environment(\.dismiss) private var dismiss
+    @State private var speed = 20
+    @State private var times = 3
+
+    var body: some View {
+        Form {
+            Stepper("Speed: \(speed) (smaller is faster)", value: $speed, in: 3...255)
+            Stepper("Times: \(times)", value: $times, in: 0...3)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                Button("OK") { action = .fire(interval: UInt8(speed), count: UInt8(times)); dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding()
+        .frame(width: 340)
+        .onAppear {
+            if case .fire(let i, let c) = action { speed = Int(i); times = Int(c) }
         }
     }
 }

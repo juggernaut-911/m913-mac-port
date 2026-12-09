@@ -9,8 +9,10 @@
 //                0x80/0x40 modifier down/up). Every event in the dump ended 00 00 03;
 //                read here as a 24-bit big-endian delay after the event (unit unconfirmed).
 //   after events checksum = 0x55 - sum(count byte + event bytes)
-// Which button-table type points a button at a macro is still unknown, because no
-// button was assigned to a macro when the dump was taken.
+// A button runs a macro through key matrix entry [06, slot, repeat] (see
+// OnboardAction.macro). Confirmed with the Windows app on 9 December 2026: assigning
+// ValheimHeal to button 16 wrote [06 0b 01] and copied the macro into slot 11 (0x1380),
+// the button's own index. So there is one slot per button, 16 in all.
 
 import Foundation
 
@@ -42,8 +44,10 @@ public struct OnboardMacro: Codable, Hashable, Sendable, Identifiable {
     public var events: [OnboardMacroEvent]
     public var id: Int { slot }
 
-    public static let slotCount = 15
+    public static let slotCount = 16
     public static let nameBytes = 30
+    /// Events that fit in one 0x180 slot after the 0x20 byte header and the checksum.
+    public static let maxEvents = (0x180 - 0x20 - 1) / 5
     public static func address(slot: Int) -> UInt16 { MemoryMap.macros + UInt16(slot) * MemoryMap.macroStride }
 
     public init(slot: Int, name: String, events: [OnboardMacroEvent]) {
@@ -68,8 +72,7 @@ public struct OnboardMacro: Codable, Hashable, Sendable, Identifiable {
         return OnboardMacro(slot: slot, name: name, events: events)
     }
 
-    /// Encodes the slot. Writing works by the same rules as decoding, but assigning a
-    /// button to a macro is not yet possible (see the file comment).
+    /// Encodes the slot.
     public var bytes: [UInt8] {
         var nameUTF16 = Array(name.prefix(15).utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] })
         let nameLength = UInt8(nameUTF16.count)

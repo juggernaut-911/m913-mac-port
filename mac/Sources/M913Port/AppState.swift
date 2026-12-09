@@ -185,6 +185,51 @@ final class AppState: ObservableObject {
         software.macros.append(Macro(name: m.name, steps: steps, repeatMode: .once))
     }
 
+    /// Converts a remapper macro into one the mouse can store. Only key presses,
+    /// releases, taps and waits carry over; returns nil when nothing usable is left.
+    func onboardMacro(from m: Macro) -> OnboardMacro? {
+        let modifierKeys: [UInt16: HIDModifiers] = [0x3B: .leftControl, 0x38: .leftShift, 0x3A: .leftAlt, 0x37: .leftGUI,
+                                                    0x3E: .rightControl, 0x3C: .rightShift, 0x3D: .rightAlt, 0x36: .rightGUI]
+        var events: [OnboardMacroEvent] = []
+        func key(_ code: UInt16, _ down: Bool) {
+            if let bit = modifierKeys[code] {
+                events.append(OnboardMacroEvent(pressed: down, isModifier: true, code: bit.rawValue, delay: 3))
+            } else if let k = HIDKeyNames.byMacKeyCode[code] {
+                events.append(OnboardMacroEvent(pressed: down, isModifier: false, code: k.usage, delay: 3))
+            }
+        }
+        for step in m.steps {
+            switch step {
+            case .keyDown(let c): key(c, true)
+            case .keyUp(let c): key(c, false)
+            case .tap(let sc):
+                var mods: HIDModifiers = []
+                if sc.control { mods.insert(.leftControl) }
+                if sc.shift { mods.insert(.leftShift) }
+                if sc.option { mods.insert(.leftAlt) }
+                if sc.command { mods.insert(.leftGUI) }
+                if !mods.isEmpty { events.append(OnboardMacroEvent(pressed: true, isModifier: true, code: mods.rawValue, delay: 3)) }
+                key(sc.keyCode, true); key(sc.keyCode, false)
+                if !mods.isEmpty { events.append(OnboardMacroEvent(pressed: false, isModifier: true, code: mods.rawValue, delay: 3)) }
+            case .delay(let ms):
+                if !events.isEmpty { events[events.count - 1].delay += ms }
+            default: break
+            }
+        }
+        guard !events.isEmpty else { return nil }
+        return OnboardMacro(slot: 0, name: m.name, events: Array(events.prefix(OnboardMacro.maxEvents)))
+    }
+
+    /// Points a button at a macro the way the Windows app does: the macro is copied
+    /// into the button's own slot and the button gets entry [06, slot, repeat].
+    func assignOnboardMacro(_ macro: OnboardMacro, to button: PhysicalButton, repeat r: OnboardMacroRepeat) {
+        var copy = macro
+        copy.slot = button.rawValue
+        onboard.macros.removeAll { $0.slot == copy.slot }
+        onboard.macros.append(copy)
+        onboard.buttons[button] = .macro(slot: UInt8(copy.slot), repeat: r)
+    }
+
     func writeToMouse(_ sections: Set<OnboardConfig.Section>) {
         let dev = device
         let writes = onboard.writes(sections: sections)

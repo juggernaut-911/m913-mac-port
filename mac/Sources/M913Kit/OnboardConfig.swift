@@ -35,14 +35,15 @@ public struct DPILevel: Codable, Hashable, Sendable {
 }
 
 public enum LightingMode: UInt8, CaseIterable, Codable, Identifiable, Sendable {
-    case off = 0x00, steady = 0x01, breathing = 0x02, rainbow = 0x03
+    // Confirmed with the Windows app's LOGO Effect list (W).
+    case off = 0x00, steady = 0x01, breathing = 0x02, neon = 0x03
     public var id: UInt8 { rawValue }
     public var label: String {
         switch self {
         case .off: return "Off"
         case .steady: return "Steady"
-        case .breathing: return "Breathing"
-        case .rainbow: return "Rainbow"
+        case .breathing: return "Respiration"
+        case .neon: return "Neon (colour cycle)"
         }
     }
 }
@@ -119,8 +120,8 @@ public struct OnboardConfig: Codable, Hashable, Sendable {
             if case .keyCombo = action,
                let count = m[MemoryMap.combo(btn.rawValue)], count > 0, Int(count) <= ComboBlock.maxEvents,
                let block = bytes(MemoryMap.combo(btn.rawValue), 1 + Int(count) * 3 + 1),
-               let combo = ComboBlock.decode(block) {
-                action = .keyCombo(modifiers: combo.modifiers, keys: combo.keys)
+               let decoded = ComboBlock.decodeAction(block) {
+                action = decoded
             }
             c.buttons[btn] = action
         }
@@ -158,9 +159,19 @@ public struct OnboardConfig: Codable, Hashable, Sendable {
         }
         if sections.contains(.buttons) {
             for btn in PhysicalButton.allCases {
-                if case .keyCombo(let mods, let keys) = buttons[btn], !(keys.isEmpty && mods.rawValue == 0) {
+                switch buttons[btn] {
+                case .keyCombo(let mods, let keys)? where !(keys.isEmpty && mods.rawValue == 0):
                     w.append(Write(address: MemoryMap.combo(btn.rawValue), bytes: ComboBlock.encode(modifiers: mods, keys: keys),
                                    what: "\(btn.name) combo"))
+                case .media(let u)?:
+                    w.append(Write(address: MemoryMap.combo(btn.rawValue), bytes: ComboBlock.encode(media: u),
+                                   what: "\(btn.name) media key"))
+                case .macro(let slot, _)?:
+                    if let macro = macros.first(where: { $0.slot == Int(slot) }) {
+                        w.append(Write(address: OnboardMacro.address(slot: Int(slot)), bytes: macro.bytes,
+                                       what: "macro \(macro.name)"))
+                    }
+                default: break
                 }
             }
             let matrix = PhysicalButton.allCases.flatMap { (buttons[$0] ?? .disabled).matrixBytes }
