@@ -26,7 +26,7 @@ enum Pane: String, CaseIterable, Identifiable {
 
 struct ContentView: View {
     @EnvironmentObject var state: AppState
-    @State private var pane: Pane? = .overview
+    @State private var pane: Pane? = Pane.allCases.first { "\($0)" == ProcessInfo.processInfo.environment["M913_PANE"] } ?? .overview
 
     var body: some View {
         NavigationSplitView {

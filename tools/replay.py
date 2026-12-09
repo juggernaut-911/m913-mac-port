@@ -21,9 +21,14 @@ def main(path, dry=False):
         return 0
     m = M913()
     t0 = time.time()
+    retries = 0
     for s in plan:
         for f in s["send"]:
             r = m.xfer(bytes.fromhex(f), 800)
+            tries = 1
+            while r is None and tries < 4:
+                retries += 1; tries += 1
+                r = m.xfer(bytes.fromhex(f), 800)
             if not valid(r):
                 print("FAIL %s: no valid reply to %s (got %s)" % (s["what"], f, r.hex() if r else None)); return 1
         if s.get("expect"):
@@ -33,7 +38,7 @@ def main(path, dry=False):
                 bad = next(i for i in range(len(want)) if got[i] != want[i])
                 print("FAIL %s: read-back differs at 0x%04x (%02x, wanted %02x)" % (s["what"], s["address"] + bad, got[bad], want[bad])); return 1
         print("  ok  %s" % s["what"])
-    print("all %d steps ok in %.1f s" % (len(plan), time.time() - t0))
+    print("all %d steps ok in %.1f s; %d frame retries, %d read retries" % (len(plan), time.time() - t0, retries, getattr(m, "retries", 0)))
     return 0
 
 if __name__ == "__main__":

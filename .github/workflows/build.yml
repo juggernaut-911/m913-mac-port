@@ -27,6 +27,18 @@ jobs:
           if kill -0 $PID 2>/dev/null; then echo "App still running after 20 s"; kill $PID; else
             wait $PID; echo "App exited early with code $?"; cat launch.log; exit 1; fi
           cat launch.log
+      # Screenshot every tab with the real settings dump loaded, as if read from the mouse.
+      - name: Screenshot every tab
+        run: |
+          mkdir -p shots
+          for p in overview buttons performance lighting macros profiles lab; do
+            M913_PANE=$p M913_DEMO_IMAGE="$GITHUB_WORKSPACE/dumps/mem-20261209-120703.txt"               "build/M913 Port.app/Contents/MacOS/M913Port" >> launch.log 2>&1 &
+            PID=$!
+            sleep 8
+            screencapture -x "shots/$p.png" || true
+            kill $PID || { echo "App died on the $p tab"; cat launch.log; exit 1; }
+            sleep 1
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -34,6 +46,7 @@ jobs:
           path: |
             mac/launch.log
             mac/launch.png
+            mac/shots
           if-no-files-found: ignore
       - run: cd build && zip -r "M913-Port.zip" "M913 Port.app"
       - uses: actions/upload-artifact@v4

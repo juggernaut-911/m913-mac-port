@@ -42,7 +42,11 @@ class M913:
         out = bytearray()
         while length > 0:
             n = min(10, length)
-            r = self.xfer(pkt(0x08, addr, n))
+            r = None
+            for _ in range(4):
+                r = self.xfer(pkt(0x08, addr, n))
+                if r is not None: break
+                self.retries = getattr(self, "retries", 0) + 1
             if r is None: raise IOError("timeout at %04x" % addr)
             out += r[6:6+n]
             addr += n; length -= n

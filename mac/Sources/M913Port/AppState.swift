@@ -39,6 +39,24 @@ final class AppState: ObservableObject {
     private let device = M913Device.shared
 
     func start() {
+        // Test hook: M913_DEMO_IMAGE=<dump file> shows a saved memory dump as if it had
+        // just been read from the mouse. Used by CI to screenshot every tab with real data.
+        if let path = ProcessInfo.processInfo.environment["M913_DEMO_IMAGE"],
+           let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            var image: [UInt16: UInt8] = [:]
+            for line in text.split(separator: "
+") {
+                let parts = line.split(separator: " ")
+                guard parts.count == 2, let base = UInt16(parts[0], radix: 16) else { continue }
+                let hex = Array(parts[1])
+                for i in stride(from: 0, to: hex.count - 1, by: 2) {
+                    if let b = UInt8(String(hex[i...i + 1]), radix: 16) { image[base + UInt16(i / 2)] = b }
+                }
+            }
+            onboard = OnboardConfig.decode(memory: image)
+            onboardLoaded = true
+            memoryDump = image
+        }
         device.onConnectionChange = { [weak self] up in
             Task { @MainActor in
                 self?.connected = up
