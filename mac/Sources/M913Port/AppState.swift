@@ -44,8 +44,7 @@ final class AppState: ObservableObject {
         if let path = ProcessInfo.processInfo.environment["M913_DEMO_IMAGE"],
            let text = try? String(contentsOfFile: path, encoding: .utf8) {
             var image: [UInt16: UInt8] = [:]
-            for line in text.split(separator: "
-") {
+            for line in text.split(whereSeparator: \.isNewline) {
                 let parts = line.split(separator: " ")
                 guard parts.count == 2, let base = UInt16(parts[0], radix: 16) else { continue }
                 let hex = Array(parts[1])
