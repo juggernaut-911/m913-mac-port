@@ -4,8 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --arch arm64 --arch x86_64 2>/dev/null || swift build -c release
-BIN="$(swift build -c release --show-bin-path)/M913Port"
+# Universal (Apple silicon + Intel) when the toolchain allows it, else the native arch.
+if swift build -c release --arch arm64 --arch x86_64; then
+  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/M913Port"
+else
+  swift build -c release
+  BIN="$(swift build -c release --show-bin-path)/M913Port"
+fi
 
 APP="build/M913 Port.app"
 rm -rf "$APP"
