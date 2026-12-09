@@ -1,0 +1,18 @@
+# Builds and tests the app on a GitHub macOS runner and uploads the .app as an artifact.
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  mac:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: bash scripts/build_app.sh
+      - run: cd build && zip -r "M913-Port.zip" "M913 Port.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M913-Port
+          path: mac/build/M913-Port.zip

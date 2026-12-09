@@ -1,0 +1,73 @@
+# M913 Port
+
+A native macOS app for the Redragon M913 Impact Elite: change what every button does, DPI levels, polling rate and lighting, plus a background remapper for the things the mouse cannot store (per-app profiles, app shortcuts, text, media keys, timed macros).
+
+## What is verified and what is not
+
+Be clear-eyed about this before you write anything to the mouse.
+
+| Part | Status |
+|---|---|
+| Receiver IDs, HID layout, which report carries config | **Verified on Windows** against your receiver |
+| Frame format and checksum | **Verified on Windows** (the receiver answered status, handshake and mode commands) |
+| Reading settings from the mouse | **Verified on Windows.** Once the mouse woke, its whole memory read back (`dumps/mem-20261209-120703.txt`) |
+| Button table, combo keys, DPI levels and colours | **Verified against your mouse's real memory.** Every checksum passes, your side-button combos decode, and a unit test re-encodes them byte for byte |
+| Onboard macros | **Format decoded** from your "ValheimHeal" macro; the app can import them into software macros. Assigning a button to an onboard macro is still unknown |
+| Polling rate | Address confirmed; whether value 8 means 125 Hz is not |
+| Lighting | Addresses confirmed; what each mode number means is not |
+| Second onboard profile | Unknown. The app does profiles in software instead |
+| The whole macOS app | **Written but never compiled or run.** No Mac was available. Expect a few compile fixes on first build |
+
+Safety nets in the app:
+
+* It reads the mouse and saves a one-time backup (`~/Library/Application Support/M913Port/factory-backup.json`) before its first write. Overview has "Restore first backup".
+* Every write is read back and compared.
+* It warns if you take left click off the left button.
+
+## Build and install (on the Mac)
+
+Needs macOS 13 or later and Xcode 15+ (or the Xcode command line tools).
+
+```bash
+cd "Mouse Port/mac"
+swift test                      # protocol unit tests
+bash scripts/build_app.sh       # builds "build/M913 Port.app", signed ad hoc
+cp -R "build/M913 Port.app" /Applications/
+open "/Applications/M913 Port.app"
+```
+
+Or open `mac/Package.swift` in Xcode and press Run.
+
+First launch:
+
+1. Plug the receiver into the Mac and switch the mouse on.
+2. Grant **Input Monitoring** when asked (System Settings, Privacy and Security). The app needs it to talk to the receiver and to read the side buttons. Quit and reopen the app after granting.
+3. Grant **Accessibility** from the Overview tab. The remapper needs it to send keys, clicks and macros.
+4. Overview, "Read settings from mouse". If it times out, move the mouse and try again.
+
+Because the build is signed ad hoc, macOS may forget the two permissions after you rebuild. Toggle them off and on again in System Settings if the app stops seeing the mouse.
+
+## How it works
+
+**Onboard settings** (Buttons, DPI and polling, Lighting tabs) are written into the mouse over the receiver's vendor HID report. They stay in the mouse and work on any computer.
+
+**The remapper** (Buttons tab, right-hand column; Macros; App profiles) runs in the app. The M913's side buttons type keys (1 to 9, 0, minus, equals by default) through a keyboard on the receiver. With the remapper on, the app opens that receiver exclusively, so those keys reach only the app, and it does whatever the active profile says. Unbound buttons pass through unchanged. Profiles switch automatically with the app in front.
+
+Your side buttons are set (on Windows) to Space, arrows and Ctrl or Shift + arrow combos, so several of them reach the Mac as the same key. **Buttons, "Make side buttons remappable"** fixes that: it gives each side button its own key (F13 to F24) in the mouse and recreates what it did before in the Default profile, so you can then change any of them per app. The catch: that setting lives in the mouse, so on a Windows PC without this app those buttons would send F13 to F24. **Learn** next to each button identifies a button by pressing it.
+
+"Also remap back, forward and wheel click" uses a system event tap. macOS does not say which mouse an event came from, so those bindings apply to every mouse attached. Left and right click are never changed in software.
+
+## Folder
+
+| Path | What |
+|---|---|
+| `mac/` | Swift package: `M913Kit` (protocol, memory map, IOKit device) and `M913Port` (SwiftUI app and remapper) |
+| `mac/Tests/` | Unit tests built from real captured frames |
+| `.github/workflows/build.yml` | GitHub Actions build on a macOS runner; the built app is attached to each run |
+| `tools/` | Python (hidapi) tools for Windows: status check, memory dump, dump diff. Read-only |
+| `PROTOCOL.md` | Protocol notes with a trust label on every fact |
+| `research/mouse_m908/` | Local clone of the reference project, for reading only (not committed) |
+
+## Licence
+
+GPL-3.0, because the DPI table and several protocol facts come from [dokutan/mouse_m908](https://github.com/dokutan/mouse_m908) (GPL-3.0).

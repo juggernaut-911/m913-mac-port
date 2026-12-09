@@ -1,0 +1,21 @@
+#!/bin/bash
+# Builds "M913 Port.app" from the Swift package and signs it ad hoc.
+# Usage: ./scripts/build_app.sh            (from the mac/ folder)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+swift build -c release --arch arm64 --arch x86_64 2>/dev/null || swift build -c release
+BIN="$(swift build -c release --show-bin-path)/M913Port"
+
+APP="build/M913 Port.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/M913Port"
+cp scripts/Info.plist "$APP/Contents/Info.plist"
+
+# Ad hoc signature. macOS ties Input Monitoring and Accessibility grants to it,
+# so after a rebuild you may need to toggle both permissions off and on again.
+codesign --force --deep --sign - "$APP"
+
+echo "Built: $(pwd)/$APP"
+echo "Install: cp -R \"$APP\" /Applications/"
