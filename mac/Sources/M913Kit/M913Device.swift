@@ -237,8 +237,23 @@ public final class M913Device: @unchecked Sendable {
         }
     }
 
+    /// Sends a frame, trying again up to `attempts` times if the reply is lost.
+    /// Replaying the Mac app's restore on the real mouse from Windows (9 Dec 2026) lost
+    /// one reply in about 1,400 frames, so a single timeout must not fail a whole save.
+    /// Every request is safe to repeat: reads and writes carry their own address.
+    public func send(_ frame: [UInt8], attempts: Int = 4) throws -> [UInt8] {
+        var lastError: Error = M913Error.notConnected
+        for _ in 0..<attempts {
+            do { return try transact(frame) } catch let e as M913Error {
+                guard case .timeout = e else { throw e }
+                lastError = e
+            }
+        }
+        throw lastError
+    }
+
     public func command(_ c: M913Command, data: [UInt8] = []) throws -> [UInt8] {
-        try transact(M913Protocol.frame(c, data: data))
+        try send(M913Protocol.frame(c, data: data))
     }
 
     /// Reads `length` bytes of config memory starting at `address`.
@@ -248,7 +263,7 @@ public final class M913Device: @unchecked Sendable {
         var left = length
         while left > 0 {
             let n = min(M913Protocol.maxChunk, left)
-            let reply = try transact(M913Protocol.frame(.readMemory, address: a, length: UInt8(n)))
+            let reply = try send(M913Protocol.frame(.readMemory, address: a, length: UInt8(n)))
             out += reply[6..<(6 + n)]
             a &+= UInt16(n); left -= n
         }
@@ -257,7 +272,7 @@ public final class M913Device: @unchecked Sendable {
 
     /// Writes bytes, then reads them back to confirm.
     public func write(address: UInt16, bytes: [UInt8], verify: Bool = true) throws {
-        for f in M913Protocol.writeFrames(address: address, bytes: bytes) { _ = try transact(f) }
+        for f in M913Protocol.writeFrames(address: address, bytes: bytes) { _ = try send(f) }
         if verify {
             let back = try read(address: address, length: bytes.count)
             if back != bytes { throw M913Error.verifyFailed(address: address) }
