@@ -7,6 +7,7 @@ struct SoftwareActionPicker: View {
     @Binding var action: SoftwareAction
     let macros: [Macro]
     let profiles: [AppProfile]
+    var accent: Color = Color(red: 0.35, green: 0.55, blue: 1)
     @State private var recordingShortcut = false
     @State private var askingText = false
     @State private var askingURL = false
@@ -55,7 +56,12 @@ struct SoftwareActionPicker: View {
         }
         .frame(maxWidth: 260)
         .sheet(isPresented: $recordingShortcut) {
-            ShortcutRecorderSheet { action = .shortcut($0) }
+            ComboEditorSheet(title: "Keyboard shortcut", maxKeys: 1, macKeysOnly: true, accent: accent,
+                             initialModifiers: currentShortcut.0, initialKeys: currentShortcut.1) { mods, keys in
+                guard let usage = keys.first, let code = HIDKeyNames.byUsage[usage]?.macKeyCode else { return }
+                action = .shortcut(Shortcut(keyCode: code, command: mods.command, option: mods.option,
+                                            control: mods.control, shift: mods.shift))
+            }
         }
         .alert("Text to type", isPresented: $askingText) {
             TextField("Text", text: $draft)
@@ -74,6 +80,11 @@ struct SoftwareActionPicker: View {
         }
     }
 
+    private var currentShortcut: (ComboModifiers, [UInt8]) {
+        guard case .shortcut(let s) = action, let k = HIDKeyNames.byMacKeyCode[s.keyCode] else { return (ComboModifiers(), []) }
+        return (ComboModifiers(control: s.control, option: s.option, shift: s.shift, command: s.command), [k.usage])
+    }
+
     private var label: String {
         if case .macro(let id) = action { return "Macro: " + (macros.first { $0.id == id }?.name ?? "missing") }
         if case .switchProfile(let id) = action { return "Profile: " + (profiles.first { $0.id == id }?.name ?? "missing") }
@@ -85,35 +96,5 @@ struct SoftwareActionPicker: View {
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         if panel.runModal() == .OK, let url = panel.url { action = .openApp(path: url.path) }
-    }
-}
-
-struct ShortcutRecorderSheet: View {
-    var onDone: (Shortcut) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var captured: Shortcut?
-    @State private var monitor: Any?
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("Press the shortcut").font(.headline)
-            Text(captured?.label ?? "Waiting…").font(.title2.monospaced()).frame(minWidth: 240, minHeight: 40)
-            HStack {
-                Button("Cancel") { dismiss() }
-                Button("Use this") { if let c = captured { onDone(c) }; dismiss() }.disabled(captured == nil)
-            }
-        }
-        .padding(24)
-        .onAppear {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
-                captured = Shortcut(keyCode: e.keyCode,
-                                    command: e.modifierFlags.contains(.command),
-                                    option: e.modifierFlags.contains(.option),
-                                    control: e.modifierFlags.contains(.control),
-                                    shift: e.modifierFlags.contains(.shift))
-                return nil
-            }
-        }
-        .onDisappear { if let m = monitor { NSEvent.removeMonitor(m) } }
     }
 }

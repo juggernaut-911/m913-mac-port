@@ -216,7 +216,7 @@ struct ButtonInspector: View {
                         SoftwareActionPicker(action: Binding(
                             get: { state.software.profiles[profileIndex].bindings[trigger] ?? .passThrough },
                             set: { state.software.profiles[profileIndex].bindings[trigger] = $0 }),
-                            macros: state.software.macros, profiles: state.software.profiles)
+                            macros: state.software.macros, profiles: state.software.profiles, accent: state.accent)
                         Text("Profile: \(state.software.profiles[profileIndex].name). Needs the remapper on (Overview).")
                             .font(.caption).foregroundStyle(.secondary)
                     } else {
@@ -283,7 +283,7 @@ struct OnboardPicker: View {
                     Button("Fire key…") { editingFire = true }
                 }
                 Section("Keyboard") {
-                    Button("Record a key or combo…") { recording = true }
+                    Button("Key combo…") { recording = true }
                     Menu("Multimedia") {
                         ForEach(MediaUsage.all, id: \.usage) { m in
                             Button(m.name) { action = .media(m.usage) }
@@ -327,14 +327,21 @@ struct OnboardPicker: View {
             FireKeySheet(action: $action)
         }
         .sheet(isPresented: $recording) {
-            KeyRecorderSheet { mods, keys in
-                action = .keyCombo(modifiers: mods, keys: keys)
+            ComboEditorSheet(title: "Key combo", maxKeys: 4, macKeysOnly: false, accent: state.accent,
+                             initialModifiers: currentCombo.0, initialKeys: currentCombo.1) { mods, keys in
+                action = .keyCombo(modifiers: mods.hid, keys: keys)
             }
         }
     }
 }
 
 extension OnboardPicker {
+    /// The combo already on the button, to start the editor from.
+    var currentCombo: (ComboModifiers, [UInt8]) {
+        if case .keyCombo(let m, let k) = action { return (ComboModifiers(hid: m), k) }
+        return (ComboModifiers(), [])
+    }
+
     /// Names the macro instead of its slot number.
     var displayLabel: String {
         if case .macro(let slot, let r) = action, let m = state.onboard.macros.first(where: { $0.slot == Int(slot) }) {
@@ -376,44 +383,5 @@ struct FireKeySheet: View {
         .onAppear {
             if case .fire(let i, let c) = action { speed = Int(i); times = Int(c) }
         }
-    }
-}
-
-/// Captures one key press with modifiers and turns it into HID usages for the mouse.
-struct KeyRecorderSheet: View {
-    var onDone: (HIDModifiers, [UInt8]) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var captured: (HIDModifiers, [UInt8])?
-    @State private var monitor: Any?
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("Press the key or combo the button should send").font(.headline)
-            Text(captured.map { HIDKeyNames.describe(modifiers: $0.0, keys: $0.1) } ?? "Waiting…")
-                .font(.title2.monospaced())
-                .frame(minWidth: 280, minHeight: 40)
-            HStack {
-                Button("Cancel") { dismiss() }
-                Button("Use this") {
-                    if let c = captured { onDone(c.0, c.1) }
-                    dismiss()
-                }
-                .disabled(captured == nil)
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(24)
-        .onAppear {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
-                var mods: HIDModifiers = []
-                if e.modifierFlags.contains(.control) { mods.insert(.leftControl) }
-                if e.modifierFlags.contains(.shift) { mods.insert(.leftShift) }
-                if e.modifierFlags.contains(.option) { mods.insert(.leftAlt) }
-                if e.modifierFlags.contains(.command) { mods.insert(.leftGUI) }
-                if let k = HIDKeyNames.byMacKeyCode[e.keyCode] { captured = (mods, [k.usage]) }
-                return nil
-            }
-        }
-        .onDisappear { if let m = monitor { NSEvent.removeMonitor(m) } }
     }
 }

@@ -29,6 +29,13 @@ Safety nets in the app:
 * Every write is read back and compared.
 * It warns if you take left click off the left button.
 
+## Install (no build needed)
+
+Every push to main builds an installer and publishes it as the **latest** release
+(Releases, on the right of the repo page). Download `M913-Port.dmg`, open it and drag
+the app onto Applications. The app is not notarised, so on first launch go to System
+Settings > Privacy & Security and click **Open Anyway**.
+
 ## Build and install (on the Mac)
 
 Needs macOS 13 or later and Xcode 15+ (or the Xcode command line tools).
@@ -37,6 +44,7 @@ Needs macOS 13 or later and Xcode 15+ (or the Xcode command line tools).
 cd "Mouse Port/mac"
 swift test                      # protocol unit tests
 bash scripts/build_app.sh       # builds "build/M913 Port.app", signed ad hoc
+bash scripts/make_dmg.sh        # optional: build/M913-Port.dmg installer
 cp -R "build/M913 Port.app" /Applications/
 open "/Applications/M913 Port.app"
 ```

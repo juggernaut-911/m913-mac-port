@@ -120,7 +120,7 @@ final class RemapEngine {
             return
         case .shortcut(let s):
             // Mirror press and release so holding the button holds the shortcut.
-            ActionPerformer.key(s.keyCode, down: pressed, flags: ActionPerformer.flags(for: s))
+            ActionPerformer.shortcut(s, down: pressed)
         case .mouseClick(let b):
             ActionPerformer.mouse(b, down: pressed)
         case .macro(let id):

@@ -1,6 +1,8 @@
 # Builds and tests the app on a GitHub macOS runner and uploads the .app as an artifact.
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   mac:
     runs-on: macos-15
@@ -54,8 +56,17 @@ jobs:
             mac/launch.png
             mac/shots
           if-no-files-found: ignore
-      - run: cd build && zip -r "M913-Port.zip" "M913 Port.app"
+      - run: bash scripts/make_dmg.sh
       - uses: actions/upload-artifact@v4
         with:
           name: M913-Port
-          path: mac/build/M913-Port.zip
+          path: mac/build/M913-Port.dmg
+      # Every build of main replaces the "latest" release, so the installer is one click away.
+      - name: Publish the installer as the latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest build/M913-Port.dmg --target "$GITHUB_SHA" --title "M913 Port (latest build)" \
+            --notes "Built from ${GITHUB_SHA::7}. Download M913-Port.dmg, open it, and drag the app onto Applications. On first launch use System Settings > Privacy & Security > Open Anyway."

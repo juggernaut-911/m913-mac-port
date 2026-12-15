@@ -18,6 +18,15 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/M913Port"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 
+# App icon: every size macOS wants, made from the 1024 px master.
+ICONSET="build/AppIcon.iconset"
+rm -rf "$ICONSET" && mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+  sips -z $size $size scripts/icon/AppIcon-1024.png --out "$ICONSET/icon_${size}x${size}.png" > /dev/null
+  sips -z $((size * 2)) $((size * 2)) scripts/icon/AppIcon-1024.png --out "$ICONSET/icon_${size}x${size}@2x.png" > /dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+
 # Ad hoc signature. macOS ties Input Monitoring and Accessibility grants to it,
 # so after a rebuild you may need to toggle both permissions off and on again.
 codesign --force --deep --sign - "$APP"

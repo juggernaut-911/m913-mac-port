@@ -36,6 +36,26 @@ enum ActionPerformer {
         e.post(tap: .cghidEventTap)
     }
 
+    /// Presses or releases a shortcut with real modifier key events around the key, so
+    /// switchers such as Command + Tab stay open while the button is held.
+    static func shortcut(_ s: Shortcut, down: Bool) {
+        let f = flags(for: s)
+        var mods: [(UInt16, CGEventFlags)] = []
+        if s.control { mods.append((0x3B, .maskControl)) }
+        if s.option { mods.append((0x3A, .maskAlternate)) }
+        if s.shift { mods.append((0x38, .maskShift)) }
+        if s.command { mods.append((0x37, .maskCommand)) }
+        if down {
+            var held: CGEventFlags = []
+            for (code, bit) in mods { held.insert(bit); key(code, down: true, flags: held) }
+            key(s.keyCode, down: true, flags: f)
+        } else {
+            key(s.keyCode, down: false, flags: f)
+            var held = f
+            for (code, bit) in mods.reversed() { held.remove(bit); key(code, down: false, flags: held) }
+        }
+    }
+
     static func tap(_ s: Shortcut) {
         let f = flags(for: s)
         key(s.keyCode, down: true, flags: f)
