@@ -27,9 +27,14 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-# Ad hoc signature. macOS ties Input Monitoring and Accessibility grants to it,
-# so after a rebuild you may need to toggle both permissions off and on again.
-codesign --force --deep --sign - "$APP"
+# Ad hoc signature with an explicit designated requirement. macOS ties Input
+# Monitoring and Accessibility grants to the designated requirement; an ad hoc
+# signature's default one is the exact code hash, which changes every build and
+# silently voids the grants. Naming the bundle identifier instead keeps the
+# grants valid from one build to the next.
+codesign --force --deep --sign - \
+  --requirements '=designated => identifier "local.mouseport.m913"' "$APP"
+codesign --display --requirements - "$APP"
 
 echo "Built: $(pwd)/$APP"
 echo "Install: cp -R \"$APP\" /Applications/"

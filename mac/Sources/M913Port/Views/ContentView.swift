@@ -200,6 +200,15 @@ struct OverviewView: View {
                                       granted: state.accessibility) {
                             ActionPerformer.requestAccessibility()
                         }
+                        if !state.inputMonitoring || !state.accessibility {
+                            HStack(alignment: .top, spacing: 10) {
+                                Text("Switched on in System Settings but still shown here? macOS is holding a grant from an older build. Reset clears it, then grant both again and reopen the app.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button("Reset permissions") { resetPermissions() }
+                                    .buttonStyle(GlassButtonStyle())
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassCard()
@@ -221,6 +230,20 @@ struct OverviewView: View {
             .padding(.bottom, 40)
         }
     }
+}
+
+/// Clears this app's Input Monitoring and Accessibility entries so macOS asks afresh.
+private func resetPermissions() {
+    let id = Bundle.main.bundleIdentifier ?? "local.mouseport.m913"
+    for service in ["ListenEvent", "Accessibility"] {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        p.arguments = ["reset", service, id]
+        try? p.run()
+        p.waitUntilExit()
+    }
+    M913Device.requestInputMonitoringAccess()
+    ActionPerformer.requestAccessibility()
 }
 
 struct PermissionRow: View {

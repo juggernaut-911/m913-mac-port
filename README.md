@@ -58,7 +58,7 @@ First launch:
 3. Grant **Accessibility** from the Overview tab. The remapper needs it to send keys, clicks and macros.
 4. Overview, "Read settings from mouse". If it times out, move the mouse and try again.
 
-Because the build is signed ad hoc, macOS may forget the two permissions after you rebuild. Toggle them off and on again in System Settings if the app stops seeing the mouse.
+Builds from 0.2.1 on keep their permissions across updates. If you came from 0.2.0 or earlier and the app stops seeing the mouse, use "Reset permissions" in Overview (or `tccutil reset ListenEvent local.mouseport.m913` and `tccutil reset Accessibility local.mouseport.m913`) and grant both again.
 
 ## How it works
 

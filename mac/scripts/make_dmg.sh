@@ -19,8 +19,8 @@ Installing M913 Port
    next to M913 Port. Confirm with your password or Touch ID.
 4. The app then asks for Input Monitoring and Accessibility. Turn both on for M913 Port.
 
-After installing a newer version you may need to turn those two permissions off and
-on again, because each build has a fresh signature.
+Updating: quit the app, drag the new version over the old one in Applications, and
+open it. Your permissions carry over (builds from version 0.2.1 on).
 TXT
 
 hdiutil create -volname "M913 Port" -srcfolder "$STAGE" -ov -format UDZO -fs HFS+ build/M913-Port.dmg
