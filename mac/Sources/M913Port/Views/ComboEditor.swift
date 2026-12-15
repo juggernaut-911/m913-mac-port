@@ -123,50 +123,70 @@ struct ComboEditorSheet: View {
         Button {
             withAnimation(Theme.quick) { listening.toggle() }
         } label: {
-            HStack(spacing: 8) {
-                if keys.isEmpty {
-                    Text(listening ? "Press a key…" : "Click to record a key")
-                        .font(.system(.body, design: .rounded))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(keys, id: \.self) { k in
-                        KeyCap(text: HIDKeyNames.name(k), accent: accent, lit: flash == k)
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    }
-                    if listening && keys.count < maxKeys {
-                        Text("+ another key").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                if !keys.isEmpty {
-                    Button {
-                        withAnimation(Theme.spring) { keys.removeAll(); listening = true }
-                    } label: {
-                        Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Clear the keys")
-                }
-                Image(systemName: listening ? "record.circle.fill" : "record.circle")
-                    .font(.title3)
-                    .foregroundStyle(listening ? Color.red : Color.secondary)
-                    .opacity(listening && pulse ? 0.45 : 1)
-            }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(listening ? accent.opacity(pulse ? 0.95 : 0.45) : .white.opacity(0.18),
-                                  lineWidth: listening ? 1.6 : 1))
-            .shadow(color: listening ? accent.opacity(0.35) : .clear, radius: 12)
-            .contentShape(Rectangle())
+            keyFieldContent
         }
         .buttonStyle(.plain)
         .animation(Theme.spring, value: keys)
         .onAppear {
             withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
         }
+    }
+
+    private var fieldBorder: Color {
+        listening ? accent.opacity(pulse ? 0.95 : 0.45) : Color.white.opacity(0.18)
+    }
+
+    private var keyFieldContent: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return HStack(spacing: 8) {
+            keyCaps
+            Spacer()
+            clearButton
+            recordDot
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(shape.fill(.ultraThinMaterial))
+        .overlay(shape.strokeBorder(fieldBorder, lineWidth: listening ? 1.6 : 1))
+        .shadow(color: listening ? accent.opacity(0.35) : Color.clear, radius: 12)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var keyCaps: some View {
+        if keys.isEmpty {
+            Text(listening ? "Press a key…" : "Click to record a key")
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(.secondary)
+        } else {
+            ForEach(keys, id: \.self) { k in
+                ComboKeyCap(text: HIDKeyNames.name(k), accent: accent, lit: flash == k)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+            if listening && keys.count < maxKeys {
+                Text("+ another key").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var clearButton: some View {
+        if !keys.isEmpty {
+            Button {
+                withAnimation(Theme.spring) { keys.removeAll(); listening = true }
+            } label: {
+                Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Clear the keys")
+        }
+    }
+
+    private var recordDot: some View {
+        Image(systemName: listening ? "record.circle.fill" : "record.circle")
+            .font(.title3)
+            .foregroundStyle(listening ? Color.red : Color.secondary)
+            .opacity(listening && pulse ? 0.45 : 1)
     }
 
     /// For keys the Mac keeps to itself or that a keyboard lacks.
@@ -280,7 +300,7 @@ private struct ModifierCheck: View {
     }
 }
 
-private struct KeyCap: View {
+private struct ComboKeyCap: View {
     let text: String
     let accent: Color
     var lit = false
